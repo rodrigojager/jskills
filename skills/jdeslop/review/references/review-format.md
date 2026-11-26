@@ -1,6 +1,6 @@
 # Review format
 
-Run the builder with Python 3. It produces a self-contained HTML file. The review works directly from disk and can be hosted locally. A developer can rebuild the same output path to deliver a new revision. Open it in a new tab or reload after rebuilding.
+Run `jdeslop preview review.json review.html` to build a standalone preview. It produces a self-contained HTML file. The review works directly from disk and can be hosted locally. A developer can rebuild the same output path to deliver a new revision. Open it in a new tab or reload after rebuilding.
 
 The input manifest contains:
 
@@ -45,7 +45,7 @@ Add an optional `implementation` list to each correction that can be applied fro
 Paths name existing UTF-8 source files inside the explicitly selected product root. Use forward slashes. Each `before` must match exactly once after its prerequisite edits and earlier fragments in the same plan. Include enough surrounding context to identify the exact occurrence. Use `""` as `after` to delete a fragment. Keep review snapshots separate from editable source files. The plan is part of the revision fingerprint and stays on the server. One shared source edit can cover several snapshots.
 
 ```sh
-python <skill>/scripts/serve.py review.json --source-root <product> --state <review-folder>/queue.sqlite3
+jdeslop serve review.json --source-root <product> --state <review-folder>/queue.sqlite3
 ```
 
 Open the printed loopback URL. Use `--port` to choose a different port. Reuse the same state path and port for the same review. Use one source-enabled review per product at a time. Use distinct state files for different reviews.

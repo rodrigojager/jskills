@@ -2,11 +2,6 @@
 
 The ledger records which checks were assessed. It does not detect slop, rate design or approve a release. Keep it with the run artifacts using the project's routing rules. Use one group per distinct surface or route family and enumerate the actual evidence in the report.
 
-```sh
-python <skill>/scripts/coverage.py init audit.json --surface "Public pages" --surface "Account settings"
-python <skill>/scripts/coverage.py verify audit.json
-```
-
 Read the [catalog](catalog.md) and [detailed checks](detail-checks.md) before filling the ledger. Replace `pending` with `pass`, `finding`, `exempt`, `n/a` or `blocked` in each parent and nested detail. Enter an evidence pointer or explanation with every status. A reference such as `home-mobile.png, pricing footer` or `F-04 at /settings, failed-save state` is enough when the detailed record is kept elsewhere. Reuse that pointer for multiple tests when the artifact proves each one. Describe the missing evidence for `blocked` and the intentional, working choice for `exempt`.
 
 For a family with detailed checks, a parent summarizes those checks and the broader pattern in the catalog. A confirmed issue in a detail requires a parent `finding`. A blocked detail requires a parent `blocked` or `finding` if there is also a confirmed issue. If the same reason applies to every detail, set the parent to `n/a` or `blocked`, record that reason and omit the entire `details` field. Keep the full list if any detail can be assessed or has a different reason. A parent `pass` or `exempt` always requires its detailed records when defined.
@@ -29,13 +24,11 @@ When an ID has both a confirmed issue and incomplete evidence, use `finding` and
 }
 ```
 
-To update a legacy ledger, initialize a fresh ledger with the same surface names. Carry over existing parent records and populate the nested detail records with earlier evidence wherever it establishes their outcomes. Test the rest or record genuine evidence gaps. `verify audit.json --summary-only` checks the legacy parent shape and explicitly reports that detailed coverage was skipped.
-
-The command returns 0 for complete coverage without recorded gaps, 1 for an invalid or unfinished ledger, and 2 for complete bookkeeping with explicit evidence gaps. It verifies IDs, statuses and nonempty evidence pointers. The audit still needs a person or agent to evaluate the evidence and verify fixes. A successful verification can include open findings. Without Python, use the same IDs and statuses in a table.
+The command returns 0 for complete coverage without recorded gaps, 1 for an invalid or unfinished ledger, and 2 for complete bookkeeping with explicit evidence gaps. It verifies IDs, statuses and nonempty evidence pointers. The audit still needs a person or agent to evaluate the evidence and verify fixes. A successful verification can include open findings. For a manual audit, use the same IDs and statuses in a table.
 
 ## Combined CLI run
 
-The `jdeslop` directory contains the skill, the Rust CLI, and both engines. Build the Rust CLI from the parent directory with `cargo build --locked --manifest-path jdeslop/cli/Cargo.toml`. The binary is in `jdeslop/cli/target/debug/` (`jdeslop.exe` on Windows). The CLI uses Python 3.10+ for the existing audit and review engines. Set `JDESLOP_PYTHON` or pass `--python` if your interpreter is named `python3` or lives outside PATH. If you move the skill directory after building, pass its new location with `--skills-root` or `JDESLOP_SKILLS_ROOT`. Existing configurations that point to the parent directory also work.
+The `jdeslop` directory contains the skill, the Rust CLI, and both engines. Build the Rust CLI from the parent directory with `cargo build --locked --manifest-path jdeslop/cli/Cargo.toml`. The binary is in `jdeslop/cli/target/debug/` (`jdeslop.exe` on Windows). The executable embeds the catalogs and browser interface and includes SQLite. Build it with Cargo and the platform native compiler toolchain, then move or install the executable anywhere. Start a fresh run when upgrading from the Python-based version.
 
 Use one run directory for the audit, visual decisions and any prepared source edits. Examples below assume the binary is on PATH:
 
@@ -61,4 +54,4 @@ jdeslop --lang pt-BR --theme dark review ./runs/settings
 
 `JDESLOP_LANG` and `JDESLOP_THEME` supply defaults. Existing `ANTI_SLOP_*` environment variables are accepted as fallbacks. The review toolbar has a sun/moon switch and a language picker. It saves both choices in the browser when storage is available; the default theme follows the OS. The CLI uses the terminal's own appearance.
 
-To add a language, add a matching locale code to the key/value catalogs for [Rust CLI messages](../cli/src/locales.json), [audit messages](../scripts/audit_locale.json), [review backend messages](../review/scripts/review_locale.json), and [review interface messages](../review/assets/review-locales.json). Set the locale's display name in the interface catalog. Keep the English keys and placeholders such as `{0}` and `{name}`; translate only the values. The interface discovers locale codes from its catalog.
+To add a language, add a matching locale code to the key/value catalogs for [CLI and audit messages](../cli/src/locales.json) and [review interface messages](../review/assets/review-locales.json). Set the locale's display name in the interface catalog. Keep the English keys and placeholders such as `{0}` and `{name}`; translate only the values. The interface discovers locale codes from its catalog.

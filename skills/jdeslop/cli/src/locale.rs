@@ -74,6 +74,28 @@ impl Locale {
             .unwrap_or(key)
     }
 
+    pub fn format(&self, key: &str, args: &[&dyn std::fmt::Display]) -> String {
+        use std::fmt::Write;
+
+        let mut result = String::new();
+        let mut message = self.t(key);
+        while let Some((prefix, suffix)) = message.split_once('{') {
+            result.push_str(prefix);
+            if let Some((index, rest)) = suffix.split_once('}')
+                && let Ok(index) = index.parse::<usize>()
+                && let Some(argument) = args.get(index)
+            {
+                write!(&mut result, "{argument}").expect("writing to a string");
+                message = rest;
+            } else {
+                result.push('{');
+                message = suffix;
+            }
+        }
+        result.push_str(message);
+        result
+    }
+
     pub fn localize_command(&self, mut command: Command) -> Command {
         if let Some(about) = command.get_about().map(ToString::to_string) {
             command = command.about(clap::builder::StyledStr::from(self.t(&about).to_owned()));
@@ -90,7 +112,9 @@ impl Locale {
                         "surface" => Some("Surface to audit (repeatable)".to_owned()),
                         "source_root" => Some("Source code directory".to_owned()),
                         "title" => Some("Review title".to_owned()),
-                        "python" => Some("Python executable".to_owned()),
+                        "manifest" => Some("Review manifest".to_owned()),
+                        "output" => Some("Output HTML file".to_owned()),
+                        "state" => Some("Persistent queue database file".to_owned()),
                         _ => None,
                     });
                 (id.clone(), help)
@@ -149,6 +173,8 @@ impl Locale {
                     "audit" => concat!(env!("CARGO_PKG_NAME"), " audit"),
                     "review" => concat!(env!("CARGO_PKG_NAME"), " review"),
                     "status" => concat!(env!("CARGO_PKG_NAME"), " status"),
+                    "preview" => concat!(env!("CARGO_PKG_NAME"), " preview"),
+                    "serve" => concat!(env!("CARGO_PKG_NAME"), " serve"),
                     _ => env!("CARGO_PKG_NAME"),
                 };
                 command = command.mut_subcommand(name, |child| {

@@ -1,14 +1,15 @@
 """Browser regression for queued source approvals and multi-page comparisons.
 
 Run with Python Playwright and its Chromium browser installed:
-    cargo build --locked --manifest-path jdeslop/cli/Cargo.toml
-    python -B jdeslop/review/tests/test_review.py
+    cargo build --locked --manifest-path skills/jdeslop/cli/Cargo.toml
+    python -B skills/jdeslop/review/tests/test_review.py
 """
 
 from contextlib import closing, contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -24,10 +25,11 @@ from playwright.sync_api import expect, sync_playwright
 
 REVIEW = Path(__file__).resolve().parents[1]
 EXAMPLES = REVIEW / "examples"
-CLI = REVIEW.parent / "cli" / "target" / "debug" / (
+DEFAULT_CLI = REVIEW.parent / "cli" / "target" / "debug" / (
     "jdeslop.exe" if sys.platform == "win32" else "jdeslop"
 )
-CLI_COMMAND = [str(CLI), "--python", sys.executable]
+CLI_COMMAND = [os.environ.get("JDESLOP_TEST_BINARY", str(DEFAULT_CLI))]
+CLI_ENV = {**os.environ, "PATH": ""}
 
 
 class QuietFiles(SimpleHTTPRequestHandler):
@@ -52,10 +54,11 @@ def review_server(directory, product, port=0, combined=False):
     if combined:
         command = [*CLI_COMMAND, "review", str(directory), "--port", str(port)]
     else:
-        command = [sys.executable, "-B", str(REVIEW / "scripts" / "serve.py"),
+        command = [*CLI_COMMAND, "serve",
                    str(directory / "review.json"), "--source-root", str(product),
                    "--state", str(directory / "queue.sqlite3"), "--port", str(port)]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, encoding="utf-8", env=CLI_ENV) as process:
         try:
             for line in process.stdout:
                 if line.startswith("Review ready at "):
@@ -104,6 +107,9 @@ def fixture(directory, product, live):
         changes = fix.pop("changes")
         fix["changesBySurface"] = {"invoice": changes}
         if fix["id"] == "F-01":
+            # A shorthand declared last must win over the longhand in the preview.
+            changes.append({"op": "style", "target": "#amount",
+                            "properties": {"background-color": "blue", "background": "red"}})
             fix["changesBySurface"]["receipt"] = changes
     fixes[0]["implementation"] = [
         edit("shared.css", stylesheet, stylesheet.replace("23px", "4px").replace("44px", "24px"))
@@ -137,6 +143,7 @@ def verify_browser(page, base, directory, product):
     canvas = page.frame_locator("#canvas")
     queue.get_by_role("button", name="Group the amount").click()
     expect(canvas.locator("#amount")).to_have_css("margin-bottom", "4px")
+    expect(canvas.locator("#amount")).to_have_css("background-color", "rgb(255, 0, 0)")
     expect(canvas.locator("#amount")).to_have_attribute("data-review-target", "")
     assert page.evaluate("document.scrollingElement.scrollHeight === innerHeight")
     assert page.locator("#notice").evaluate("(notice) => notice.offsetHeight === 0")
@@ -224,7 +231,7 @@ def verify_browser(page, base, directory, product):
 
 def cli(command, directory, *options):
     return subprocess.run([*CLI_COMMAND, command, str(directory), *options],
-                          capture_output=True, text=True, timeout=10)
+                          capture_output=True, text=True, encoding="utf-8", env=CLI_ENV, timeout=10)
 
 
 def stage_combined_fixture(directory, product, live):
@@ -257,8 +264,9 @@ class ReviewTest(unittest.TestCase):
     def test_portable_preview_keeps_decisions_without_source_access(self):
         with TemporaryDirectory(prefix="jdeslop-portable-") as directory, sync_playwright() as playwright:
             output = Path(directory) / "review.html"
-            subprocess.run([sys.executable, "-B", str(REVIEW / "scripts" / "build.py"),
-                            str(EXAMPLES / "review.json"), str(output)], check=True, capture_output=True)
+            subprocess.run([*CLI_COMMAND, "preview",
+                            str(EXAMPLES / "review.json"), str(output)],
+                           check=True, capture_output=True, env=CLI_ENV)
             browser = playwright.chromium.launch()
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.goto(output.as_uri())

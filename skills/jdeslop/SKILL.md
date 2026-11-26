@@ -9,7 +9,7 @@ Treat a smell as an observable pattern, never as proof of authorship. Keep the v
 
 ## Run the audit and review together
 
-For an audit with visual review, start one [jdeslop CLI run](references/coverage.md#combined-cli-run) before auditing. Complete the ledger, stage the proposed fixes, and open the panel for the user's decisions. Resume by pointing the CLI at the same run directory. Follow the [visual review workflow](references/review.md) to stage fixes or open a review of findings already prepared. For an audit alone, the ledger script can run independently.
+For an audit with visual review, start one [jdeslop CLI run](references/coverage.md#combined-cli-run) before auditing. Complete the ledger, stage the proposed fixes, and open the panel for the user's decisions. Resume by pointing the CLI at the same run directory. Follow the [visual review workflow](references/review.md) to stage fixes or open a review of findings already prepared. For an audit alone, use the init and audit commands.
 
 ## 1. Establish the baseline
 

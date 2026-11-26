@@ -1,38 +1,28 @@
-use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
-
-mod locale;
-use locale::{Locale, preference_env};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-#[cfg(windows)]
-mod windows;
+mod coverage;
+mod locale;
+mod queue;
+mod review;
+mod server;
+mod source;
+
+use coverage::Catalog;
+use locale::{Locale, preference_env};
+use review::{Audit, Review, json_file};
 
 #[derive(Parser)]
 #[command(about = "Audit and review UI for AI slop from one directory.", version)]
 struct Cli {
-    #[arg(
-        long,
-        env = preference_env("JDESLOP_SKILLS_ROOT", "ANTI_SLOP_SKILLS_ROOT"),
-        global = true,
-        help = "Directory containing the jdeslop skill"
-    )]
-    skills_root: Option<PathBuf>,
-    #[arg(
-        long,
-        env = preference_env("JDESLOP_PYTHON", "ANTI_SLOP_PYTHON"),
-        global = true,
-        default_value = "python"
-    )]
-    python: OsString,
     #[arg(long, global = true, env = preference_env("JDESLOP_LANG", "ANTI_SLOP_LANG"), default_value = "en",
           value_parser = locale::parse_language,
           help = "Language for messages and the initial review interface")]
@@ -73,6 +63,22 @@ enum Action {
     },
     /// Report audit readiness, staged revisions and source jobs.
     Status { run: PathBuf },
+    /// Build a portable HTML preview from a standalone manifest.
+    Preview { manifest: PathBuf, output: PathBuf },
+    /// Open a standalone review manifest with a local approval queue.
+    Serve {
+        manifest: PathBuf,
+        #[arg(long)]
+        source_root: PathBuf,
+        #[arg(long)]
+        state: PathBuf,
+        #[arg(
+            long,
+            default_value_t = 8765,
+            help = "Bind port (0 chooses a free port)"
+        )]
+        port: u16,
+    },
 }
 
 #[derive(Deserialize, Serialize)]
@@ -85,18 +91,9 @@ struct RunConfig {
 
 impl RunConfig {
     fn open(run: &Path, locale: &Locale) -> Result<Self> {
-        let path = run.join("run.json");
-        ensure!(
-            path.canonicalize().with_context(|| format!(
-                "{} {}",
-                locale.t("Open"),
-                path.display()
-            ))? == path,
-            "{}",
-            locale.t("run.json must be a file in the run directory.")
-        );
-        let config: Self = serde_json::from_reader(File::open(&path)?)
-            .with_context(|| format!("{} {}", locale.t("Read"), path.display()))?;
+        let path = direct_file(run.join("run.json"), locale)?;
+        let config: Self = serde_json::from_value(json_file(&path)?)
+            .with_context(|| locale.t("Invalid run.json.").to_owned())?;
         ensure!(
             config.version == 1 && !config.review_id.is_empty(),
             "{}",
@@ -113,45 +110,46 @@ impl RunConfig {
     }
 }
 
-struct Skills {
-    root: PathBuf,
-    python: OsString,
-    locale: Locale,
-    theme: String,
+fn direct_file(path: PathBuf, locale: &Locale) -> Result<PathBuf> {
+    match fs::symlink_metadata(&path) {
+        Ok(meta) => ensure!(
+            meta.is_file() && path.canonicalize()? == path,
+            "{}",
+            locale.format("Expected a regular file at {0}.", &[&display_path(&path)])
+        ),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    Ok(path)
 }
 
-impl Skills {
-    fn command(&self, relative: &str) -> Result<Command> {
-        let script = self.root.join(relative);
-        ensure!(
-            script.is_file(),
-            "{} {}. {}",
-            self.locale.t("Missing"),
-            script.display(),
-            self.locale.t("Set --skills-root to the jdeslop directory.")
-        );
-        let mut command = Command::new(&self.python);
-        command
-            .args(["-B", "-u"])
-            .arg(script)
-            .env("JDESLOP_LANG", &self.locale.0)
-            .env("JDESLOP_THEME", &self.theme)
-            .env("PYTHONIOENCODING", "utf-8");
-        Ok(command)
-    }
-
-    fn coverage(&self) -> Result<Command> {
-        self.command("scripts/coverage.py")
-    }
-
-    fn review(&self, run: &Path, config: RunConfig) -> Result<Command> {
-        let mut command = self.command("review/scripts/run_review.py")?;
-        command.arg(run).arg("--review-id").arg(config.review_id);
-        if let Some(root) = config.source_root {
-            command.arg("--source-root").arg(root);
+fn output_file(path: &Path, locale: &Locale) -> Result<PathBuf> {
+    let name = path
+        .file_name()
+        .context(locale.t("Choose an output file."))?;
+    let parent = path.parent().context(locale.t("Choose an output file."))?;
+    direct_file(
+        if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
         }
-        Ok(command)
-    }
+        .canonicalize()?
+        .join(name),
+        locale,
+    )
+}
+
+fn source_root(root: &Path, locale: &Locale) -> Result<PathBuf> {
+    let resolved = root
+        .canonicalize()
+        .with_context(|| format!("{} {}", locale.t("Open"), root.display()))?;
+    ensure!(
+        resolved.is_dir(),
+        "{}",
+        locale.t("Source root must be a directory.")
+    );
+    Ok(resolved)
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
@@ -162,19 +160,23 @@ fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
 }
 
 fn init(
-    skills: &Skills,
     run: &Path,
     surfaces: &[String],
-    source_root: Option<PathBuf>,
+    root: Option<PathBuf>,
     title: Option<String>,
+    locale: &Locale,
 ) -> Result<()> {
-    let locale = &skills.locale;
     let name = run
         .file_name()
         .context(locale.t("Choose a new run directory."))?;
     let parent = run
         .parent()
         .context(locale.t("Choose a new run directory."))?;
+    let ledger = Catalog::load(locale)?.initialize(surfaces, locale)?;
+    let source_root = root
+        .as_deref()
+        .map(|root| source_root(root, locale))
+        .transpose()?;
     fs::create_dir_all(parent)?;
     let parent = parent.canonicalize()?;
     let run = parent.join(name);
@@ -182,22 +184,9 @@ fn init(
         !run.try_exists()?,
         "{} {}. {}",
         locale.t("Run already exists:"),
-        run.display(),
+        display_path(&run),
         locale.t("Resume with audit, review or status.")
     );
-    let source_root = source_root
-        .map(|root| {
-            let resolved = root
-                .canonicalize()
-                .with_context(|| format!("{} {}", locale.t("Open"), root.display()))?;
-            ensure!(
-                resolved.is_dir(),
-                "{}",
-                locale.t("Source root must be a directory.")
-            );
-            Ok(resolved)
-        })
-        .transpose()?;
     let config = RunConfig {
         version: 1,
         review_id: format!("jdeslop-{}", Uuid::new_v4().simple()),
@@ -208,17 +197,6 @@ fn init(
         .tempdir_in(parent)?;
     let pending = staging.path().join("run");
     fs::create_dir(&pending)?;
-    let mut coverage = skills.coverage()?;
-    coverage.arg("init").arg(pending.join("coverage.json"));
-    for surface in surfaces {
-        coverage.arg("--surface").arg(surface);
-    }
-    let result = coverage
-        .output()
-        .context(locale.t("Start Python for the coverage ledger"))?;
-    if !result.status.success() {
-        bail!("{}", String::from_utf8_lossy(&result.stderr).trim());
-    }
     let manifest_surfaces: Vec<_> = surfaces
         .iter()
         .enumerate()
@@ -240,10 +218,11 @@ fn init(
         "surfaces": manifest_surfaces,
         "fixes": []
     });
+    write_json(&pending.join("coverage.json"), &ledger)?;
     write_json(&pending.join("review.json"), &manifest)?;
     write_json(&pending.join("run.json"), &config)?;
     fs::rename(&pending, &run)
-        .with_context(|| format!("{} {}", locale.t("Create"), run.display()))?;
+        .with_context(|| format!("{} {}", locale.t("Create"), display_path(&run)))?;
     println!("{} {}", locale.t("Created run:"), display_path(&run));
     println!(
         "{}",
@@ -263,84 +242,174 @@ fn display_path(path: &Path) -> String {
     }
 }
 
-fn run(cli: Cli) -> Result<ExitCode> {
-    let mut root = cli
-        .skills_root
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join(".."));
-    if !root.join("scripts/coverage.py").is_file() && root.join("jdeslop/SKILL.md").is_file() {
-        // Existing configurations point to the parent of the skill directory.
-        root = root.join("jdeslop");
+fn show_status(review: &Review, jobs: &[queue::Job], has_root: bool, locale: &Locale) {
+    println!(
+        "{}",
+        locale.format(
+            "Review: {0} surfaces, {1} staged corrections.",
+            &[&review.surface_count(), &review.fixes.len()]
+        )
+    );
+    for fix in &review.fixes {
+        let job = jobs.iter().find(|job| job.id == fix.id);
+        let status =
+            job.map(|job| job.status.as_str())
+                .unwrap_or(if has_root && !fix.plan.is_empty() {
+                    "awaiting approval"
+                } else {
+                    "preview only"
+                });
+        let detail = job
+            .filter(|job| !job.detail.is_empty())
+            .map(|job| format!(" | {}", job.detail))
+            .unwrap_or_default();
+        println!(
+            "{} r{} | {} | {}{detail}",
+            fix.id,
+            fix.revision,
+            locale.t(status),
+            fix.title
+        );
     }
-    let skills = Skills {
-        root,
-        python: cli.python,
-        locale: Locale(cli.lang),
-        theme: cli.theme,
-    };
-    let locale = &skills.locale;
-    let (path, action) = match cli.action {
+    if jobs.iter().any(|job| job.status == "applied") {
+        println!(
+            "{}",
+            locale.t(
+                "Applied means the source edit was written. Record product verification separately."
+            )
+        );
+    }
+}
+
+enum RunAction {
+    Audit,
+    Status,
+    Review { port: u16, portable: bool },
+}
+
+fn work_on_run(path: &Path, action: RunAction, locale: &Locale, theme: &str) -> Result<u8> {
+    let path = path
+        .canonicalize()
+        .with_context(|| format!("{} {}", locale.t("Open run"), path.display()))?;
+    let config = RunConfig::open(&path, locale)?;
+    let coverage = direct_file(path.join("coverage.json"), locale)?;
+    let ledger = json_file(&coverage)?;
+    let result =
+        Catalog::load(locale)?.verify(&ledger, matches!(action, RunAction::Status), locale)?;
+    if let RunAction::Audit = action {
+        return Ok(result);
+    }
+    if result == 1 {
+        eprintln!(
+            "{}",
+            locale.t("Audit incomplete or invalid. Run audit for the full report.")
+        );
+        return Ok(1);
+    }
+    if result == 2 {
+        println!(
+            "{}",
+            locale
+                .t("Audit has evidence gaps. Review confirmed corrections and leave gaps visible.")
+        );
+    }
+    let manifest = direct_file(path.join("review.json"), locale)?;
+    let mut review = Review::compile(
+        &manifest,
+        Some(Audit {
+            path: &coverage,
+            ledger: &ledger,
+            review_id: &config.review_id,
+        }),
+        locale,
+    )
+    .with_context(|| locale.t("Review needs preparation").to_owned())?;
+    let state = direct_file(path.join("queue.sqlite3"), locale)?;
+    let root = config
+        .source_root
+        .as_deref()
+        .map(|root| source_root(root, locale))
+        .transpose()?;
+    if let RunAction::Review { port, portable } = action {
+        let output = direct_file(path.join("review.html"), locale)?;
+        review.inputs.insert(path.join("run.json"));
+        if let Some(root) = root
+            && !portable
+            && review.has_plans()
+        {
+            review.inputs.insert(output);
+            server::serve(review, state, root, port, locale, theme)?;
+        } else {
+            review.inputs.insert(state);
+            review.write(&output, locale, theme)?;
+            println!(
+                "{}",
+                locale.format(
+                    "Built portable review: {0} ({1} corrections).",
+                    &[&display_path(&output), &review.fixes.len()]
+                )
+            );
+        }
+    } else {
+        let jobs = root
+            .as_deref()
+            .map(|root| queue::read(&state, root, &review, locale))
+            .transpose()?
+            .unwrap_or_default();
+        show_status(&review, &jobs, root.is_some(), locale);
+    }
+    Ok(0)
+}
+
+fn run(cli: Cli) -> Result<u8> {
+    let locale = Locale(cli.lang);
+    let theme = &cli.theme;
+    match cli.action {
         Action::Init {
             run,
             surface,
             source_root,
             title,
-        } => {
-            init(
-                &skills,
-                &std::env::current_dir()?.join(run),
-                &surface,
-                source_root,
-                title,
-            )?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        Action::Audit { ref run } | Action::Review { ref run, .. } | Action::Status { ref run } => {
-            (
-                run.canonicalize()
-                    .with_context(|| format!("{} {}", locale.t("Open run"), run.display()))?,
-                cli.action,
-            )
-        }
-    };
-    let config = RunConfig::open(&path, locale)?;
-    let status = match action {
-        Action::Audit { .. } => {
-            let ledger = path.join("coverage.json");
-            ensure!(
-                ledger.canonicalize()? == ledger,
+        } => init(
+            &std::env::current_dir()?.join(run),
+            &surface,
+            source_root,
+            title,
+            &locale,
+        )?,
+        Action::Audit { run } => return work_on_run(&run, RunAction::Audit, &locale, theme),
+        Action::Status { run } => return work_on_run(&run, RunAction::Status, &locale, theme),
+        Action::Review {
+            run,
+            port,
+            portable,
+        } => return work_on_run(&run, RunAction::Review { port, portable }, &locale, theme),
+        Action::Preview { manifest, output } => {
+            let review = Review::compile(&manifest, None, &locale)?;
+            let checks = review.write(&output_file(&output, &locale)?, &locale, theme)?;
+            println!(
                 "{}",
-                locale.t("coverage.json must be a file in the run directory.")
+                locale.format(
+                    "Built {0} with {1} checks and {2} corrections.",
+                    &[&output.display(), &checks, &review.fixes.len()]
+                )
             );
-            skills.coverage()?.arg("verify").arg(ledger).status()
         }
-        Action::Status { .. } => skills.review(&path, config)?.arg("--status").status(),
-        Action::Review { port, portable, .. } => {
-            let mut command = skills.review(&path, config)?;
-            command.arg("--port").arg(port.to_string());
-            if portable {
-                command.arg("--portable");
-            }
-            run_review(command)
-        }
-        Action::Init { .. } => unreachable!(),
+        Action::Serve {
+            manifest,
+            source_root: root,
+            state,
+            port,
+        } => server::serve(
+            Review::compile(&manifest, None, &locale)?,
+            output_file(&state, &locale)?,
+            source_root(&root, &locale)?,
+            port,
+            &locale,
+            theme,
+        )?,
     }
-    .context(locale.t("Run the Python skill backend"))?;
-    Ok(status
-        .code()
-        .and_then(|code| u8::try_from(code).ok())
-        .unwrap_or(1)
-        .into())
-}
-
-#[cfg(unix)]
-fn run_review(mut command: Command) -> io::Result<std::process::ExitStatus> {
-    use std::os::unix::process::CommandExt;
-    Err(command.exec())
-}
-
-#[cfg(windows)]
-fn run_review(command: Command) -> io::Result<std::process::ExitStatus> {
-    windows::run_review(command)
+    Ok(0)
 }
 
 fn main() -> ExitCode {
@@ -355,7 +424,7 @@ fn main() -> ExitCode {
     )
     .unwrap_or_else(|error| locale.report_parse_error(error, &command));
     match run(cli) {
-        Ok(code) => code,
+        Ok(code) => code.into(),
         Err(error) => {
             eprintln!("jdeslop: {error:#}");
             ExitCode::FAILURE
