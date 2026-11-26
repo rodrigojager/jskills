@@ -1,0 +1,106 @@
+name: Package JSkills
+
+# Produces the tested JSkills ZIP for a separately published release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            target: x86_64-pc-windows-msvc
+            suffix: .exe
+          - os: ubuntu-latest
+            platform: linux
+            target: x86_64-unknown-linux-gnu
+            suffix: ''
+    runs-on: ${{ matrix.os }}
+    env:
+      JTASKS_UPDATE_REPOSITORY: ${{ github.repository }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the tested toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+      - name: Check the skills and the installer lists
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          & $python -I scripts/check_skills.py
+          if ($LASTEXITCODE -ne 0) { throw 'The skill checks failed' }
+      - name: Build the five native executables
+        run: |
+          $bin = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/bin"
+          $crates = [ordered]@{
+            jskills  = 'installer'
+            jproject = 'tools/jproject/cli'
+            jtasks   = 'tools/jtasks'
+            jdeslop  = 'skills/jdeslop/cli'
+            jjuicer  = 'skills/juice-it-up/cli'
+          }
+          foreach ($name in $crates.Keys) {
+            cargo build --release --locked --target '${{ matrix.target }}' --manifest-path "$($crates[$name])/Cargo.toml" --target-dir "$env:RUNNER_TEMP/build/$name"
+            if ($LASTEXITCODE -ne 0) { throw "The build of $name failed" }
+            Copy-Item "$env:RUNNER_TEMP/build/$name/${{ matrix.target }}/release/$name${{ matrix.suffix }}" $bin
+          }
+      - name: Package
+        run: |
+          & "$env:RUNNER_TEMP/bin/jskills${{ matrix.suffix }}" package --bin-dir "$env:RUNNER_TEMP/bin" --platform '${{ matrix.platform }}' --output "$env:RUNNER_TEMP/artifacts/jskills-${{ matrix.target }}.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+      - name: Unpack and smoke the actual archive
+        run: |
+          $unpack = "$env:RUNNER_TEMP/unpacked"
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/artifacts/jskills-${{ matrix.target }}.zip" -DestinationPath $unpack
+          $names = 'jskills', 'jproject', 'jtasks', 'jdeslop', 'jjuicer'
+          foreach ($name in $names) {
+            $binary = "$unpack/$name${{ matrix.suffix }}"
+            if (-not $IsWindows) { chmod +x $binary }
+            & $binary --version
+            if ($LASTEXITCODE -ne 0) { throw "$name does not start" }
+          }
+          # The installer must place the standard collection and every optional key, for each agent.
+          foreach ($agent in 'claude', 'codex', 'opencode') {
+            $skills = "$env:RUNNER_TEMP/installed/$agent/skills"
+            $tools = "$env:RUNNER_TEMP/installed/$agent/bin"
+            & "$unpack/jskills${{ matrix.suffix }}" install $agent --destination $skills --bin-dir $tools
+            if ($LASTEXITCODE -ne 0) { throw "The standard installation failed for $agent" }
+            & "$unpack/jskills${{ matrix.suffix }}" install $agent --optional jdeslop jjuicer jmode --destination $skills --bin-dir $tools
+            if ($LASTEXITCODE -ne 0) { throw "The optional installation failed for $agent" }
+            foreach ($skill in 'to-plan', 'safe-cleanup', 'jmode', 'pre-merge-review', 'jdeslop', 'juice-it-up') {
+              if (-not (Test-Path "$skills/$skill/SKILL.md")) { throw "$skill was not installed for $agent" }
+            }
+          }
+      - name: Check that the source installer installs the same files
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          $packaged = (Resolve-Path "$env:RUNNER_TEMP/installed/claude/skills").Path
+          $fromSource = Join-Path $env:RUNNER_TEMP 'from-source'
+          & $python -I scripts/install_skills.py claude --destination $fromSource
+          if ($LASTEXITCODE -ne 0) { throw 'The source installer failed on the standard collection' }
+          & $python -I scripts/install_skills.py claude --optional jdeslop jjuicer jmode --destination $fromSource
+          if ($LASTEXITCODE -ne 0) { throw 'The source installer failed on the optional skills' }
+          $fromSource = (Resolve-Path $fromSource).Path
+          function Get-Signature($root) {
+            Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length).Replace('\', '/') + ' ' + (Get-FileHash $_.FullName).Hash }
+          }
+          $differences = @(Compare-Object (Get-Signature $packaged) (Get-Signature $fromSource))
+          if ($differences.Count) {
+            $differences | Select-Object -First 20 | ForEach-Object { Write-Host "$($_.SideIndicator) $($_.InputObject)" }
+            throw 'The packaged installer and scripts/install_skills.py install different files'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jskills-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/artifacts/*.zip
+            ${{ runner.temp }}/artifacts/*.sha256

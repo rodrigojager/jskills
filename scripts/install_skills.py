@@ -8,21 +8,47 @@ import shutil
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home()
 SKILLS = (
-    "audit-other-agent",
+    "council",
     "decision-brief",
     "existing-solutions-scout",
     "fix-tool",
     "grill-with-docs",
     "plan-to-html",
+    "safe-cleanup",
     "ship-release",
     "to-plan",
 )
 TASK_SKILLS = ("estimate-jtasks", "jtasks", "to-jtasks")
-OPTIONAL_SKILLS = {"jdeslop": "jdeslop", "jjuicer": "juice-it-up"}
+JMODE = (
+    "adr-update", "architect-it", "arena", "benchmark-checklist", "blast-radius", "break-it", "bro", "bugfix",
+    "register-changelog", "code-standards", "codebase-design", "correct", "formal-verification", "improve-by-reference", "improve-by-metric", "how",
+    "improve-codebase-architecture", "jmode", "pre-merge-review", "prototype", "research", "resume-note", "learn-from-session",
+    "sharpen", "improve-by-critics", "teach", "strict-code-audit", "why",
+)
+# Each optional key and the skill folders it installs.
+OPTIONAL_SKILLS = {"jdeslop": ("jdeslop",), "jjuicer": ("juice-it-up",), "jmode": JMODE}
 IGNORED = shutil.ignore_patterns(
     ".git", ".vendor", "__pycache__", "*.pyc", ".test-output", "node_modules",
-    ".juice-it-up", "target",
+    ".juice-it-up", "target", ".build",
 )
+# Paths inside a skill that are not installed: its tests and the files of an earlier implementation.
+# The same list as installer/build.rs, so that both installers install the same files.
+NOT_INSTALLED = {
+    "jdeslop": ("scripts", "review/scripts", "review/tests", "cli/src/windows.rs"),
+    "juice-it-up": ("scripts/jiu.mjs", "scripts/jiu.test.mjs"),
+}
+
+
+def ignore_for(skill: Path):
+    skipped = NOT_INSTALLED.get(skill.name, ())
+
+    def ignore(directory, names):
+        relative = Path(directory).relative_to(skill)
+        ignored = set(IGNORED(directory, names))
+        ignored.update(name for name in names if (relative / name).as_posix() in skipped)
+        return ignored
+
+    return ignore
 
 
 def agent_directory(agent: str) -> Path:
@@ -46,7 +72,7 @@ def main() -> None:
     args = parser.parse_args()
     destination = (args.destination or agent_directory(args.agent)).expanduser().resolve()
     if args.optional:
-        sources = [ROOT / "skills" / OPTIONAL_SKILLS[name] for name in dict.fromkeys(args.optional)]
+        sources = [ROOT / "skills" / skill for name in dict.fromkeys(args.optional) for skill in OPTIONAL_SKILLS[name]]
     else:
         sources = [ROOT / "skills" / name for name in SKILLS]
         sources.append(ROOT / "tools" / "jproject" / "skills" / "jproject")
@@ -67,7 +93,7 @@ def main() -> None:
             state = "already exists" if target in conflicts else "ready"
             print(f"{target} ({state})")
         else:
-            shutil.copytree(source, target, ignore=IGNORED)
+            shutil.copytree(source, target, ignore=ignore_for(source))
             print(f"Installed {target}")
 
 
