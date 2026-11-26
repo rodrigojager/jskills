@@ -14,7 +14,7 @@ On Windows: `New-Item -ItemType Junction -Path <dir>\juice-it-up -Target <this f
 
 Only the top-level `SKILL.md` is a skill. Sub-skills are named `SUBSKILL.md` on purpose, so agents that scan skill folders recursively do not register them as separate skills.
 
-Requirement: Node.js 18+ (the state tool and the lab server have no dependencies).
+Install the native `jjuicer` binary from the [JSkills distribution](../../README.md#install-the-skills), or run `cargo install --locked --path cli` from this directory. The CLI and Lab server run without Node.js or Python.
 
 ## Usage
 
@@ -33,8 +33,8 @@ The state CLI selects the workflow at `init --workflow full|motion|seasonal`. Fu
 ### Language and appearance
 
 ```sh
-node scripts/jiu.mjs --lang pt-BR --help
-node scripts/jiu.mjs --lang pt-BR --theme dark serve R-001
+jjuicer --lang pt-BR --help
+jjuicer --lang pt-BR --theme dark serve R-001
 ```
 
 Set `JIU_LANG` or `JIU_THEME` to supply defaults. The Lab has a sun/moon switch and a language picker in its toolbar. Choices persist in the browser, and the default theme follows the OS. The CLI uses the terminal's own appearance.
@@ -47,8 +47,8 @@ To add a language, add the same locale code to [CLI messages](scripts/cli-locale
 SKILL.md                 controller (E0–E8)
 references/              state, decisions, proposal, dispatch, input modes, media, acceptance scenarios
 subskills/               recon, ux, art-direction, motion-media, a11y-perf, lab, critic, implement, verify
-scripts/jiu.mjs          durable state (CLI) + lab server
-scripts/jiu.test.mjs     tests for the state rules
+cli/                     Rust state CLI and Lab server
+scripts/jiu.test.mjs     source-checkout regression tests for state rules
 assets/lab-harness.html  comparison lab
 assets/mock-template.html base for the mocks
 NOTICE.md                origin and licenses of the reference skills

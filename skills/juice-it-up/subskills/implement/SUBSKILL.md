@@ -10,7 +10,7 @@ Adapted from `subagent-driven-development` (obra/superpowers, MIT): its implemen
 ## Controller procedure
 
 1. **Scope.** List the revisions with decision `implement` and unverified work (`jiu show`). Nothing beyond that enters. Dependencies between opportunities only if the user resolved them explicitly.
-2. **Has the target changed?** `jiu check-stale R`. Affected item: compare the current surface with the one evaluated; compatible → `fingerprint R O-xx --revalidated --evidence "…"`; incompatible → go back to the user with the impact (new revision or an adjustment to the implementation).
+2. **Has the target changed?** `jjuicer check-stale R`. Affected item: compare the current surface with the one evaluated; compatible → `fingerprint R O-xx --revalidated --evidence "…"`; incompatible → go back to the user with the impact (new revision or an adjustment to the implementation).
 3. **Isolation — a branch, never a worktree.** Do not use `git worktree` under any circumstance, and do not copy the project elsewhere to work on it.
    - Git repository: the working tree must be clean (`git status --porcelain` empty). If it is not, stop and ask the user how to proceed (commit, stash, or wait); never stash, reset, or commit their changes yourself. Then, in the project's own checkout, `git switch -c jiu/R-001` from the current branch. Never implement directly on the main branch without consent. Record `set R implementation.originalBranch <current branch>`, `implementation.branch jiu/R-001`, `implementation.base <commit>`.
    - No git: confirm with the user where to apply, and back up the files that will be touched in `tasks/backup/`.
@@ -24,13 +24,13 @@ Adapted from `subagent-driven-development` (obra/superpowers, MIT): its implemen
    - `NEEDS_CONTEXT` → provide what is missing and resume the same implementer.
    - `BLOCKED` → find the cause: missing context (provide it, same model); needs more reasoning (re-dispatch on a more capable model); too large (split the task); the proposal or brief is wrong (rule on the correction if it is technical and record it; if it changes the approved design, ask the user). Never re-dispatch unchanged.
 8. **Task review.** Write the task's diff to a file: `git diff -- <task.files> > tasks/T-xxx.diff` (plus `git diff --stat`). Dispatch a task reviewer (`subskills/verify`, "Task review" mode) with the brief, the report and the diff file. It returns spec compliance (✅/❌, plus ⚠️ items it could not verify from the diff) and quality findings by severity. Resolve every ⚠️ yourself before closing the task: a real gap is treated as a spec failure.
-9. **Fix loop** (spec ❌, Critical or Important finding, or confirmed ⚠️ gap). Minor findings never enter the loop: record them with `jiu ruling R "minor (deferred): …" --ref …` for E8. Up to `limits.reviewRounds` rounds; each round is one fix dispatch plus one scoped re-review (`subskills/verify`, "Re-review" mode, over the diff of the fix only).
+9. **Fix loop** (spec ❌, Critical or Important finding, or confirmed ⚠️ gap). Minor findings never enter the loop: record them with `jjuicer ruling R "minor (deferred): …" --ref …` for E8. Up to `limits.reviewRounds` rounds; each round is one fix dispatch plus one scoped re-review (`subskills/verify`, "Re-review" mode, over the diff of the fix only).
    - Earlier rounds: resume the **same** implementer with the open findings verbatim; it appends a fix report (what changed, covering checks run, output) to `tasks/T-xxx.md`.
    - Last round: a **fresh** implementer on a more capable model, with the brief, the report file, the open findings and "a prior implementer attempted this N times; you own it now".
    - Never fix findings yourself in the controller session.
    - **At the cap**, adjudicate each open finding and record it (`jiu ruling`): the reviewer is wrong or the point is contestable → park it with the reason; real but nothing depends on it → park it as deferred; real and load-bearing → decide the smallest change that unblocks, or go back to the user if it touches the approved design. A silent discard is forbidden.
 10. **Close the task.** Commit the task's files on `jiu/R-001`, then `task R done T-xxx --evidence "<commit, checks, captures>"` (the revision moves to `implemented` when all its tasks finish). Blocked → `task R block T-xxx --evidence "…"`.
-11. **Final media.** Only with `authorizations.media` and through `jiu media claim`; reuse the asset approved in the mock when it is the final one.
+11. **Final media.** Only with `authorizations.media` and through `jjuicer media claim`; reuse the asset approved in the mock when it is the final one.
 12. Proceed to E8. The checkout stays on `jiu/R-001` until the user says otherwise; when reporting, name both the current branch and `implementation.originalBranch`, and switch back only if the user asks.
 
 ## Implementer brief (worker)

@@ -13,7 +13,7 @@ The lab answers design questions with demonstrations, not with production code. 
 
 ## Direct entry (`/juice-it-up lab R-001 [refs]`)
 
-1. `jiu show R`, `validate R`, `events-ingest R`. No existing run: say that the lab works on a run and offer to start the controller.
+1. `jjuicer show R`, `validate R`, `events-ingest R`. No existing run: say that the lab works on a run and offer to start the controller.
 2. Refs cited without a `preview` decision: the user's request to create/view the mock **is** the preview authorization for those exact revisions — record `decide … preview --quote "<request>"`. Ambiguous refs (no revision, "the second one") → resolve to the revision presented, or ask.
 3. No refs: open the lab with what already has a preview, and list what is selected without a mock.
 4. Follow the "Controller procedure" below for whatever is missing.
@@ -31,7 +31,7 @@ The lab answers design questions with demonstrations, not with production code. 
 5. **Record.** `preview-set R ref --path previews/<O>/<V>/r<n> --fidelity "<functional: …; simulated: …; differences: …; media: …>"`.
 6. **Independent critique** (E5): dispatch `subskills/critic` for each ready mock; record with `reviewed`.
 7. **Composition** when two or more choices share a surface: a builder assembles `previews/_composition/C-xx/` with the revisions together, and you record `composition-set R C-xx --refs … --conflicts "<what competes or is incompatible>"`.
-8. **Serve.** Run in the background `node <skill-dir>/scripts/jiu.mjs serve R --port 4977 --state <dir>` and deliver `http://127.0.0.1:4977/`. Queue and Shift+←/→ navigate suggestions, including those awaiting a preview. The versions bar, 1–9 and ←/→ switch exact revisions. Open Review for proposal, fidelity and feedback. R replays and space pauses. The canvas toolbar controls viewport, scale, speed and reduced motion. Refresh reads newly recorded previews and processed feedback. Comments and preferences go to `events/inbox/`.
+8. **Serve.** Run in the background `jjuicer serve R --port 4977 --state <dir>` and deliver `http://127.0.0.1:4977/`. Queue and Shift+←/→ navigate suggestions, including those awaiting a preview. The versions bar, 1–9 and ←/→ switch exact revisions. Open Review for proposal, fidelity and feedback. R replays and space pauses. The canvas toolbar controls viewport, scale, speed and reduced motion. Refresh reads newly recorded previews and processed feedback. Comments and preferences go to `events/inbox/`.
 9. **Feedback.** When the user returns (or says so in the chat), `events-ingest R`. For each:
    - `prefer`: recorded as a preference; does not change authorization.
    - `adjust`: the builder writes the next revision's draft (adjusted proposal + mock) → `variant-revise` → `decide <new ref> preview --quote "<adjustment text>"` (the adjustment request is the authorization to see the new revision) → build → `preview-set`. The previous revision stays in the lab for comparison.
@@ -60,9 +60,9 @@ Duration and **Preview on page** appear after effect selection. The test plays a
 The agent can stage the same kind of suggestion from the CLI. The full catalog includes preset IDs, option values, and reference IDs.
 
 ```sh
-node <skill>/scripts/jiu.mjs motion list --catalog
-node <skill>/scripts/jiu.mjs motion stage R-001 O-01/V2/r1 --recipe ink-ripple@1 --selector "#apply-filters" --trigger click --preset offset --options '{"origin":"end","intensity":14}' --note "Use the existing action tint; preserve pressed and keyboard focus states." --state <dir>
-node <skill>/scripts/jiu.mjs motion stage R-001 O-01/V2/r1 --recipe reference-pattern@1 --selector "#export" --trigger click --reference action-progress --note "Use measured progress and support cancellation." --state <dir>
+jjuicer motion list --catalog
+jjuicer motion stage R-001 O-01/V2/r1 --recipe ink-ripple@1 --selector "#apply-filters" --trigger click --preset offset --options '{"origin":"end","intensity":14}' --note "Use the existing action tint; preserve pressed and keyboard focus states." --state <dir>
+jjuicer motion stage R-001 O-01/V2/r1 --recipe reference-pattern@1 --selector "#export" --trigger click --reference action-progress --note "Use measured progress and support cancellation." --state <dir>
 ```
 
 Use `--variation-of <source>` to link a CLI suggestion to the earlier Lab event. Refresh the Lab to see CLI suggestions. Check that the selector resolves to one rendered element. Exercise real hover, focus, async success/failure, cancellation and touch behavior in the new mock where relevant. A reference may require multiple elements, geometry, gestures or real state.
@@ -103,7 +103,7 @@ You build **one** revision. Read the recorded proposal (`proposals/<O>/<V>/r<n>.
 5. **No real mutations.** Use `<skill-dir>/assets/mock-template.html` as the base and keep the `jiu:reduced-motion`, `jiu:guard`, and `jiu:fidelity` blocks. No payments, message sending, login, API writes, or production data.
 6. **Open numbers become controls.** Duration, curve, distance, blur, delay that the proposal marked "to calibrate" live in CSS variables on `:root` with the proposed value, commented with the reasonable range.
 7. **Reduced motion** under `@media (prefers-reduced-motion: reduce)` **and** `html[data-jiu-reduced-motion]`. Animations not visible via `document.getAnimations()` (canvas, video, Three.js, Rive) implement `window.__jiuPlayback({ speed, paused })`.
-8. **Draft media** (existing, declared placeholder, or generated only with an authorized `jiu media claim` reservation).
+8. **Draft media** (existing, declared placeholder, or generated only with an authorized `jjuicer media claim` reservation).
 9. **Same craft across all variants.** A sloppy variant does not widen the exploration; the user rejects a good direction because the finish was poor.
 10. **Do not reproduce the picker or comparison controls** inside the mock: the lab already has them.
 

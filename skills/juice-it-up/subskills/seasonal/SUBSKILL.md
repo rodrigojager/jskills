@@ -33,7 +33,7 @@ Expect to reject most candidates. Few well-chosen interventions beat many.
 
 ## Proposals
 
-Each candidate becomes an opportunity with `jiu opp-add R --kind seasonal --occasion <occasion> --title … --surface … --paths …` (seasonal opportunities have their own limit, `limits.maxSeasonalOpportunities`, default 3, and do not use the regular opportunities budget). Each has V0 (no decoration) and, when motion is considered, **a static variant and an animated variant** to compare: motion is never assumed.
+Each candidate becomes an opportunity with `jjuicer opp-add R --kind seasonal --occasion <occasion> --title … --surface … --paths …` (seasonal opportunities have their own limit, `limits.maxSeasonalOpportunities`, default 3, and do not use the regular opportunities budget). Each has V0 (no decoration) and, when motion is considered, **a static variant and an animated variant** to compare: motion is never assumed.
 
 Write each alternative in the normal proposal contract (`<skill-dir>/references/proposal.md`) plus this section:
 
@@ -58,7 +58,7 @@ Write each alternative in the normal proposal contract (`<skill-dir>/references/
 | Falling snow in a limited area | a few CSS/SVG flakes | `magic-snowflakes` (count, size, speed, area, lifetime) or `tsParticles` (presets, image particles; import only the needed bundle) |
 | Brief confetti on a moment (anniversary, a completion) | — | `canvas-confetti` in a bounded canvas, with `disableForReducedMotion: true` |
 
-Rules for any effect: one engine per component; exact pinned version; loaded lazily **only inside the window**; stops when the tab is hidden; under `prefers-reduced-motion`, static decoration only (no falling, flying or bursting); cap particle counts for low-end phones; no sound. Generated imagery only through `jiu media claim` with media authorization; hand-made SVG in the brand's colors is usually better and cheaper.
+Rules for any effect: one engine per component; exact pinned version; loaded lazily **only inside the window**; stops when the tab is hidden; under `prefers-reduced-motion`, static decoration only (no falling, flying or bursting); cap particle counts for low-end phones; no sound. Generated imagery only through `jjuicer media claim` with media authorization; hand-made SVG in the brand's colors is usually better and cheaper.
 
 ## Lab
 

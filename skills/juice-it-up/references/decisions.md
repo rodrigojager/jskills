@@ -4,7 +4,7 @@ Two dimensions separated per variant revision, plus the opportunity state. A pre
 
 ## A. User decision (per revision)
 
-| `jiu` value | Meaning | Who sets it |
+| `jjuicer` value | Meaning | Who sets it |
 |---|---|---|
 | `undecided` | undecided | default; every new revision starts here |
 | `preview` | selected for preview | user |
@@ -68,6 +68,6 @@ The quote (`--quote`) is the user's text that grounds the decision. Do not inven
 
 - One `implement` revision per opportunity; switching requires `--replace` and the user asking for the switch.
 - `implement` on a `stale` revision is refused: revalidate or create a new revision.
-- Choosing a revision that is not the latest is allowed when the user asks for exactly that one; `jiu` warns.
+- Choosing a revision that is not the latest is allowed when the user asks for exactly that one; `jjuicer` warns.
 - The lab may record `rejected`/`deferred`, but never revokes an `implement`; that goes back to the chat.
 - A change of decision is recorded as a new line in `decisions.jsonl`; nothing is rewritten.

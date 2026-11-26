@@ -34,7 +34,7 @@ A capability triggered by need, not by default. Adapted from `higgsfield-ai/skil
 
 1. **Availability:** check `higgsfield --version` and `higgsfield account status`. Do not install the CLI or log in unless the user asks: installing runs a remote script, and authenticating is interactive. Absent → record `capabilities.higgsfield false` and propose routes without generation.
 2. **Authorization and budget:** generation is paid. It requires `authorizations.media.authorized` with a quote from the user, and a `limit`. Unlike the original skill, **estimate the cost** when the provider allows it, and report it before generating.
-3. **Idempotency:** before each generation, `jiu media R claim --spec "higgsfield|<model>|<prompt>|<parameters>" --estimate N --ref O-xx/Vy/rn`.
+3. **Idempotency:** before each generation, `jjuicer media R claim --spec "higgsfield|<model>|<prompt>|<parameters>" --estimate N --ref O-xx/Vy/rn`.
    - `CLAIMED <key>` → generate (use `--wait`), download the result to `assets/<O-xx>/…`, and `media done --key <key> --path assets/… --cost N --provenance "<model, job id, date>"`.
    - `EXISTS` → reuse the asset; do not generate again.
    - `IN_PROGRESS` → a previous attempt did not complete: check the provider's history before any new generation.

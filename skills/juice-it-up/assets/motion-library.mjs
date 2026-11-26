@@ -1,33 +1,4 @@
 const easeOut = 'cubic-bezier(.23,1,.32,1)';
-const recipe = (id, title, category, target, kinds, trigger, sample, duration, note, keyframes, timing = {}) => ({
-  id, version: 1, title, category, target, kinds, trigger, sample, duration, note, keyframes, easing: easeOut, ...timing,
-});
-
-export const triggers = {
-  click: 'Click or activate', hover: 'Hover', focus: 'Keyboard focus', success: 'Success',
-  failure: 'Failure', change: 'State change', insert: 'Content inserted', open: 'Open',
-  selection: 'Selection change', custom: 'Other (describe below)',
-};
-
-export const particleShapes = { spark: 'Spark', dot: 'Dot', ring: 'Ring', star: 'Star', diamond: 'Diamond' };
-export const particleTrajectories = { burst: 'Spread outward', rise: 'Drift up', fall: 'Drift down' };
-export const particlePresets = {
-  'soft-sparks': { title: 'Soft sparks', shape: 'spark', trajectory: 'burst', count: 7, distance: 24 },
-  'rising-dots': { title: 'Rising dots', shape: 'dot', trajectory: 'rise', count: 5, distance: 18 },
-  'falling-confetti': { title: 'Falling confetti', shape: 'diamond', trajectory: 'fall', count: 10, distance: 30 },
-};
-
-export const motionReferences = {
-  'reaction-burst': 'Local reaction burst', milestone: 'Milestone accent', 'copy-check': 'Copy → check → copy',
-  'draw-check': 'Draw a completion mark', 'hold-fill': 'Hold fill with early release',
-  'play-pause': 'Play/pause icon handoff', chevron: 'Directional chevron extension',
-  'card-detail': 'Card → detail → card', 'settling-results': 'Results viewport settles',
-  'sheet-snap': 'Sheet snaps or returns', 'pending-result': 'Pending → result in one toast',
-  'action-progress': 'Progress inside the action', 'roll-digits': 'Roll changed digits',
-  reorder: 'Show the reorder destination', 'selection-range': 'Preview a selection range',
-};
-
-const directions = { right: 'Right', left: 'Left', up: 'Up', down: 'Down' };
 const vectors = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
 
 function directionalFrames({ direction, distance }) {
@@ -57,110 +28,668 @@ function revealFrames({ edge, extent, travel }, styles) {
   ];
 }
 
-export const recipes = [
-  recipe('press-settle', 'Compress and release', 'Controls', 'Buttons, links and toggles', ['control'], 'Press', 'control', 140,
-    'Compresses slightly on press and releases quickly.',
-    [{ scale: '1', easing: 'ease-out' }, { scale: '.97', offset: .35, easing: easeOut }, { scale: '1' }],
-    { easing: 'linear', relative: true }),
-  recipe('like-pop', 'Pop and tilt', 'Controls', 'Icons and action controls', ['icon', 'control'], 'Activate', 'icon', 260,
-    'Lifts a small icon with a tilt and a soft return.',
-    [{ scale: '1', rotate: '0deg', easing: easeOut }, { scale: '1.15', rotate: '-6deg', offset: .38 },
-      { scale: '.98', rotate: '1deg', offset: .74 }, { scale: '1', rotate: '0deg' }],
-    { easing: 'linear', relative: true }),
-  recipe('confirm-check', 'Scale in and settle', 'Feedback', 'Icons, status labels and alerts', ['icon', 'status'], 'Success', 'icon', 220,
-    'Brings a confirmation into focus with a small overshoot.',
-    [{ scale: '.92', opacity: .2, easing: easeOut }, { scale: '1.045', opacity: 1, offset: .58 }, {}],
-    { easing: 'linear' }),
-  recipe('status-crossfade', 'Fade in place', 'Feedback', 'Status labels, alerts and text', ['status', 'text'], 'State change', 'row', 180,
-    'Fades the existing element in without moving it.',
-    [{ opacity: .25 }, {}]),
-  recipe('retry-nudge', 'Side-to-side nudge', 'Feedback', 'Fields, status labels and alerts', ['field', 'status'], 'Error', 'control', 200,
-    'Briefly nudges the field that needs attention.',
-    [{}, { translate: '-4px 0', offset: .22 }, { translate: '3px 0', offset: .49 },
-      { translate: '-1px 0', offset: .74 }, {}], { easing: 'linear' }),
-  recipe('new-row-settle', 'Slide up and fade in', 'Content', 'Rows and list items', ['row'], 'Insert', 'row', 220,
-    'Glides up from just below its resting position as it fades in.',
-    [{ translate: '0 7px', opacity: .18 }, {}]),
-  recipe('detail-reveal', 'Slide down and fade in', 'Content', 'Detail sections and panels', ['panel'], 'Open', 'surface', 200,
-    'Glides down from just above its resting position as it fades in.',
-    [{ translate: '0 -5px', opacity: .25 }, {}]),
-  recipe('popover-enter', 'Open from the anchor', 'Surfaces', 'Panels, menus and popovers', ['panel', 'overlay'], 'Open', 'surface', 170,
-    'Scales and fades in from the menu’s attachment point.',
-    [{ scale: '.94', opacity: 0 }, { scale: '1', opacity: 1 }],
-    { anchored: true }),
-  recipe('dialog-enter', 'Rise and scale in', 'Surfaces', 'Dialogs and alert dialogs', ['dialog'], 'Open', 'surface', 240,
-    'Moves an existing dialog up from a small offset while scaling and fading in.',
-    [{ translate: '0 6px', scale: '.965', opacity: 0 }, {}]),
-  recipe('tab-indicator', 'Widen and fade in', 'Controls', 'Tabs and selection indicators', ['tab'], 'Selection', 'row', 170,
-    'Widens a selection indicator in place as it fades in.',
-    [{ scale: '.78 1', opacity: .25 }, {}]),
-  recipe('reaction-burst', 'Reaction burst', 'Feedback', 'Icons and action controls', ['icon', 'control'], 'Activate', 'icon', 290,
-    'Rebounds once while a few particles spread and fade.',
-    [{ scale: '1' }, { scale: '.91', offset: .14, easing: easeOut },
-      { scale: '1.13', offset: .44 }, { scale: '.985', offset: .72 }, { scale: '1' }],
-    { easing: 'linear', relative: true, particles: true }),
-  recipe('directional-shift', 'Directional nudge', 'Controls', 'Directional links, buttons and icons', ['control', 'icon'], 'Hover', 'link', 210,
-    'Moves briefly toward a destination, then returns.', directionalFrames, {
-      relative: true, easing: 'linear', skipReduced: true, requiresTransformableBox: true,
-      presets: {
-        subtle: { title: 'Subtle guide', direction: 'right', distance: 3 },
-        pronounced: { title: 'Pronounced cue', direction: 'right', distance: 6 },
+// The Rust CLI reads the same catalog as the Lab. Keep this block valid JSON.
+const catalog = /* catalog:start */
+{
+  "recipes": [
+    {
+      "id": "press-settle",
+      "version": 1,
+      "title": "Compress and release",
+      "category": "Controls",
+      "target": "Buttons, links and toggles",
+      "kinds": [
+        "control"
+      ],
+      "trigger": "Press",
+      "sample": "control",
+      "duration": 140,
+      "note": "Compresses slightly on press and releases quickly.",
+      "keyframes": [
+        {
+          "scale": "1",
+          "easing": "ease-out"
+        },
+        {
+          "scale": ".97",
+          "offset": 0.35,
+          "easing": "cubic-bezier(.23,1,.32,1)"
+        },
+        {
+          "scale": "1"
+        }
+      ],
+      "easing": "linear",
+      "relative": true
+    },
+    {
+      "id": "like-pop",
+      "version": 1,
+      "title": "Pop and tilt",
+      "category": "Controls",
+      "target": "Icons and action controls",
+      "kinds": [
+        "icon",
+        "control"
+      ],
+      "trigger": "Activate",
+      "sample": "icon",
+      "duration": 260,
+      "note": "Lifts a small icon with a tilt and a soft return.",
+      "keyframes": [
+        {
+          "scale": "1",
+          "rotate": "0deg",
+          "easing": "cubic-bezier(.23,1,.32,1)"
+        },
+        {
+          "scale": "1.15",
+          "rotate": "-6deg",
+          "offset": 0.38
+        },
+        {
+          "scale": ".98",
+          "rotate": "1deg",
+          "offset": 0.74
+        },
+        {
+          "scale": "1",
+          "rotate": "0deg"
+        }
+      ],
+      "easing": "linear",
+      "relative": true
+    },
+    {
+      "id": "confirm-check",
+      "version": 1,
+      "title": "Scale in and settle",
+      "category": "Feedback",
+      "target": "Icons, status labels and alerts",
+      "kinds": [
+        "icon",
+        "status"
+      ],
+      "trigger": "Success",
+      "sample": "icon",
+      "duration": 220,
+      "note": "Brings a confirmation into focus with a small overshoot.",
+      "keyframes": [
+        {
+          "scale": ".92",
+          "opacity": 0.2,
+          "easing": "cubic-bezier(.23,1,.32,1)"
+        },
+        {
+          "scale": "1.045",
+          "opacity": 1,
+          "offset": 0.58
+        },
+        {}
+      ],
+      "easing": "linear"
+    },
+    {
+      "id": "status-crossfade",
+      "version": 1,
+      "title": "Fade in place",
+      "category": "Feedback",
+      "target": "Status labels, alerts and text",
+      "kinds": [
+        "status",
+        "text"
+      ],
+      "trigger": "State change",
+      "sample": "row",
+      "duration": 180,
+      "note": "Fades the existing element in without moving it.",
+      "keyframes": [
+        {
+          "opacity": 0.25
+        },
+        {}
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    },
+    {
+      "id": "retry-nudge",
+      "version": 1,
+      "title": "Side-to-side nudge",
+      "category": "Feedback",
+      "target": "Fields, status labels and alerts",
+      "kinds": [
+        "field",
+        "status"
+      ],
+      "trigger": "Error",
+      "sample": "control",
+      "duration": 200,
+      "note": "Briefly nudges the field that needs attention.",
+      "keyframes": [
+        {},
+        {
+          "translate": "-4px 0",
+          "offset": 0.22
+        },
+        {
+          "translate": "3px 0",
+          "offset": 0.49
+        },
+        {
+          "translate": "-1px 0",
+          "offset": 0.74
+        },
+        {}
+      ],
+      "easing": "linear"
+    },
+    {
+      "id": "new-row-settle",
+      "version": 1,
+      "title": "Slide up and fade in",
+      "category": "Content",
+      "target": "Rows and list items",
+      "kinds": [
+        "row"
+      ],
+      "trigger": "Insert",
+      "sample": "row",
+      "duration": 220,
+      "note": "Glides up from just below its resting position as it fades in.",
+      "keyframes": [
+        {
+          "translate": "0 7px",
+          "opacity": 0.18
+        },
+        {}
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    },
+    {
+      "id": "detail-reveal",
+      "version": 1,
+      "title": "Slide down and fade in",
+      "category": "Content",
+      "target": "Detail sections and panels",
+      "kinds": [
+        "panel"
+      ],
+      "trigger": "Open",
+      "sample": "surface",
+      "duration": 200,
+      "note": "Glides down from just above its resting position as it fades in.",
+      "keyframes": [
+        {
+          "translate": "0 -5px",
+          "opacity": 0.25
+        },
+        {}
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    },
+    {
+      "id": "popover-enter",
+      "version": 1,
+      "title": "Open from the anchor",
+      "category": "Surfaces",
+      "target": "Panels, menus and popovers",
+      "kinds": [
+        "panel",
+        "overlay"
+      ],
+      "trigger": "Open",
+      "sample": "surface",
+      "duration": 170,
+      "note": "Scales and fades in from the menu’s attachment point.",
+      "keyframes": [
+        {
+          "scale": ".94",
+          "opacity": 0
+        },
+        {
+          "scale": "1",
+          "opacity": 1
+        }
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "anchored": true
+    },
+    {
+      "id": "dialog-enter",
+      "version": 1,
+      "title": "Rise and scale in",
+      "category": "Surfaces",
+      "target": "Dialogs and alert dialogs",
+      "kinds": [
+        "dialog"
+      ],
+      "trigger": "Open",
+      "sample": "surface",
+      "duration": 240,
+      "note": "Moves an existing dialog up from a small offset while scaling and fading in.",
+      "keyframes": [
+        {
+          "translate": "0 6px",
+          "scale": ".965",
+          "opacity": 0
+        },
+        {}
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    },
+    {
+      "id": "tab-indicator",
+      "version": 1,
+      "title": "Widen and fade in",
+      "category": "Controls",
+      "target": "Tabs and selection indicators",
+      "kinds": [
+        "tab"
+      ],
+      "trigger": "Selection",
+      "sample": "row",
+      "duration": 170,
+      "note": "Widens a selection indicator in place as it fades in.",
+      "keyframes": [
+        {
+          "scale": ".78 1",
+          "opacity": 0.25
+        },
+        {}
+      ],
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    },
+    {
+      "id": "reaction-burst",
+      "version": 1,
+      "title": "Reaction burst",
+      "category": "Feedback",
+      "target": "Icons and action controls",
+      "kinds": [
+        "icon",
+        "control"
+      ],
+      "trigger": "Activate",
+      "sample": "icon",
+      "duration": 290,
+      "note": "Rebounds once while a few particles spread and fade.",
+      "keyframes": [
+        {
+          "scale": "1"
+        },
+        {
+          "scale": ".91",
+          "offset": 0.14,
+          "easing": "cubic-bezier(.23,1,.32,1)"
+        },
+        {
+          "scale": "1.13",
+          "offset": 0.44
+        },
+        {
+          "scale": ".985",
+          "offset": 0.72
+        },
+        {
+          "scale": "1"
+        }
+      ],
+      "easing": "linear",
+      "relative": true,
+      "particles": true
+    },
+    {
+      "id": "directional-shift",
+      "version": 1,
+      "title": "Directional nudge",
+      "category": "Controls",
+      "target": "Directional links, buttons and icons",
+      "kinds": [
+        "control",
+        "icon"
+      ],
+      "trigger": "Hover",
+      "sample": "link",
+      "duration": 210,
+      "note": "Moves briefly toward a destination, then returns.",
+      "easing": "linear",
+      "relative": true,
+      "skipReduced": true,
+      "requiresTransformableBox": true,
+      "presets": {
+        "subtle": {
+          "title": "Subtle guide",
+          "direction": "right",
+          "distance": 3
+        },
+        "pronounced": {
+          "title": "Pronounced cue",
+          "direction": "right",
+          "distance": 6
+        }
       },
-      controls: { direction: { label: 'Direction', choices: directions }, distance: { label: 'Travel (px)', min: 1, max: 8 } },
-    }),
-  recipe('icon-turn', 'Turn to disclose', 'Controls', 'Chevron, caret and other state icons', ['icon'], 'State change', 'icon', 185,
-    'Turns a state icon into its final orientation.', turnFrames, {
-      relative: true, skipReduced: true, requiresTransformableBox: true,
-      presets: {
-        quarter: { title: 'Quarter turn', degrees: '90', direction: 'clockwise' },
-        half: { title: 'Half turn', degrees: '180', direction: 'counterclockwise' },
+      "controls": {
+        "direction": {
+          "label": "Direction",
+          "choices": {
+            "right": "Right",
+            "left": "Left",
+            "up": "Up",
+            "down": "Down"
+          }
+        },
+        "distance": {
+          "label": "Travel (px)",
+          "min": 1,
+          "max": 8
+        }
+      }
+    },
+    {
+      "id": "icon-turn",
+      "version": 1,
+      "title": "Turn to disclose",
+      "category": "Controls",
+      "target": "Chevron, caret and other state icons",
+      "kinds": [
+        "icon"
+      ],
+      "trigger": "State change",
+      "sample": "icon",
+      "duration": 185,
+      "note": "Turns a state icon into its final orientation.",
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "relative": true,
+      "skipReduced": true,
+      "requiresTransformableBox": true,
+      "presets": {
+        "quarter": {
+          "title": "Quarter turn",
+          "degrees": "90",
+          "direction": "clockwise"
+        },
+        "half": {
+          "title": "Half turn",
+          "degrees": "180",
+          "direction": "counterclockwise"
+        }
       },
-      controls: {
-        degrees: { label: 'Angle', choices: { 45: '45°', 90: '90°', 180: '180°' } },
-        direction: { label: 'Rotation', choices: { clockwise: 'Clockwise', counterclockwise: 'Counterclockwise' } },
+      "controls": {
+        "degrees": {
+          "label": "Angle",
+          "choices": {
+            "45": "45°",
+            "90": "90°",
+            "180": "180°"
+          }
+        },
+        "direction": {
+          "label": "Rotation",
+          "choices": {
+            "clockwise": "Clockwise",
+            "counterclockwise": "Counterclockwise"
+          }
+        }
+      }
+    },
+    {
+      "id": "edge-reveal",
+      "version": 1,
+      "title": "Reveal from an edge",
+      "category": "Content",
+      "target": "Panels, menus and rows",
+      "kinds": [
+        "panel",
+        "overlay",
+        "row"
+      ],
+      "trigger": "Open",
+      "sample": "surface",
+      "duration": 230,
+      "note": "Uncovers the surface from one edge without resizing it.",
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "presets": {
+        "partial": {
+          "title": "Partial reveal",
+          "edge": "top",
+          "extent": 55,
+          "travel": 3
+        },
+        "full": {
+          "title": "Full reveal",
+          "edge": "top",
+          "extent": 100,
+          "travel": 6
+        }
       },
-    }),
-  recipe('edge-reveal', 'Reveal from an edge', 'Content', 'Panels, menus and rows', ['panel', 'overlay', 'row'], 'Open', 'surface', 230,
-    'Uncovers the surface from one edge without resizing it.', revealFrames, {
-      presets: {
-        partial: { title: 'Partial reveal', edge: 'top', extent: 55, travel: 3 },
-        full: { title: 'Full reveal', edge: 'top', extent: 100, travel: 6 },
+      "controls": {
+        "edge": {
+          "label": "Reveal edge",
+          "choices": {
+            "top": "Top",
+            "right": "Right",
+            "bottom": "Bottom",
+            "left": "Left"
+          }
+        },
+        "extent": {
+          "label": "Initially hidden (%)",
+          "min": 20,
+          "max": 100
+        },
+        "travel": {
+          "label": "Travel (px)",
+          "min": 0,
+          "max": 12
+        }
+      }
+    },
+    {
+      "id": "focus-halo",
+      "version": 1,
+      "title": "Focus halo",
+      "category": "Controls",
+      "target": "Fields, tabs and focusable controls",
+      "kinds": [
+        "field",
+        "tab",
+        "control"
+      ],
+      "trigger": "Focus",
+      "sample": "field",
+      "duration": 220,
+      "note": "Adds a short expanding outline around the focused control.",
+      "keyframes": null,
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "accent": "halo",
+      "skipReduced": true,
+      "requiresFocus": true,
+      "presets": {
+        "compact": {
+          "title": "Compact control",
+          "spread": 3,
+          "thickness": 1
+        },
+        "field": {
+          "title": "Roomy field",
+          "spread": 6,
+          "thickness": 2
+        }
       },
-      controls: {
-        edge: { label: 'Reveal edge', choices: { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' } },
-        extent: { label: 'Initially hidden (%)', min: 20, max: 100 },
-        travel: { label: 'Travel (px)', min: 0, max: 12 },
+      "controls": {
+        "spread": {
+          "label": "Spread (px)",
+          "min": 2,
+          "max": 10
+        },
+        "thickness": {
+          "label": "Thickness (px)",
+          "min": 1,
+          "max": 3
+        },
+        "color": {
+          "label": "Halo color"
+        }
+      }
+    },
+    {
+      "id": "ink-ripple",
+      "version": 1,
+      "title": "Ink ripple",
+      "category": "Feedback",
+      "target": "Pressable controls",
+      "kinds": [
+        "control"
+      ],
+      "trigger": "Press",
+      "sample": "control",
+      "duration": 260,
+      "note": "Spreads a translucent wash inside the pressed control.",
+      "keyframes": null,
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "accent": "ripple",
+      "skipReduced": true,
+      "presets": {
+        "center": {
+          "title": "Centered wash",
+          "origin": "center",
+          "intensity": 18
+        },
+        "offset": {
+          "title": "Offset accent",
+          "origin": "start",
+          "intensity": 25
+        }
       },
-    }),
-  recipe('focus-halo', 'Focus halo', 'Controls', 'Fields, tabs and focusable controls', ['field', 'tab', 'control'], 'Focus', 'field', 220,
-    'Adds a short expanding outline around the focused control.', null, {
-      accent: 'halo', skipReduced: true, requiresFocus: true,
-      presets: {
-        compact: { title: 'Compact control', spread: 3, thickness: 1 },
-        field: { title: 'Roomy field', spread: 6, thickness: 2 },
-      },
-      controls: {
-        spread: { label: 'Spread (px)', min: 2, max: 10 }, thickness: { label: 'Thickness (px)', min: 1, max: 3 },
-        color: { label: 'Halo color' },
-      },
-    }),
-  recipe('ink-ripple', 'Ink ripple', 'Feedback', 'Pressable controls', ['control'], 'Press', 'control', 260,
-    'Spreads a translucent wash inside the pressed control.', null, {
-      accent: 'ripple', skipReduced: true,
-      presets: {
-        center: { title: 'Centered wash', origin: 'center', intensity: 18 },
-        offset: { title: 'Offset accent', origin: 'start', intensity: 25 },
-      },
-      controls: {
-        origin: { label: 'Origin', choices: { center: 'Center', start: 'Inline start', end: 'Inline end' } },
-        intensity: { label: 'Peak opacity (%)', min: 8, max: 32 }, color: { label: 'Ripple color' },
-      },
-    }),
-  recipe('particles', 'Particles', 'Feedback', 'Any visible element', ['any'], 'Custom', 'spark', 270,
-    'Sends a small spray of shapes out from the element.', null, { particles: true }),
-  recipe('reference-pattern', 'Reference patterns', 'References', 'Any visible element', ['any'], 'Custom', 'pattern', 220,
-    'Choose an interaction for the agent to mock up.', null),
-];
+      "controls": {
+        "origin": {
+          "label": "Origin",
+          "choices": {
+            "center": "Center",
+            "start": "Inline start",
+            "end": "Inline end"
+          }
+        },
+        "intensity": {
+          "label": "Peak opacity (%)",
+          "min": 8,
+          "max": 32
+        },
+        "color": {
+          "label": "Ripple color"
+        }
+      }
+    },
+    {
+      "id": "particles",
+      "version": 1,
+      "title": "Particles",
+      "category": "Feedback",
+      "target": "Any visible element",
+      "kinds": [
+        "any"
+      ],
+      "trigger": "Custom",
+      "sample": "spark",
+      "duration": 270,
+      "note": "Sends a small spray of shapes out from the element.",
+      "keyframes": null,
+      "easing": "cubic-bezier(.23,1,.32,1)",
+      "particles": true
+    },
+    {
+      "id": "reference-pattern",
+      "version": 1,
+      "title": "Reference patterns",
+      "category": "References",
+      "target": "Any visible element",
+      "kinds": [
+        "any"
+      ],
+      "trigger": "Custom",
+      "sample": "pattern",
+      "duration": 220,
+      "note": "Choose an interaction for the agent to mock up.",
+      "keyframes": null,
+      "easing": "cubic-bezier(.23,1,.32,1)"
+    }
+  ],
+  "triggers": {
+    "click": "Click or activate",
+    "hover": "Hover",
+    "focus": "Keyboard focus",
+    "success": "Success",
+    "failure": "Failure",
+    "change": "State change",
+    "insert": "Content inserted",
+    "open": "Open",
+    "selection": "Selection change",
+    "custom": "Other (describe below)"
+  },
+  "particlePresets": {
+    "soft-sparks": {
+      "title": "Soft sparks",
+      "shape": "spark",
+      "trajectory": "burst",
+      "count": 7,
+      "distance": 24
+    },
+    "rising-dots": {
+      "title": "Rising dots",
+      "shape": "dot",
+      "trajectory": "rise",
+      "count": 5,
+      "distance": 18
+    },
+    "falling-confetti": {
+      "title": "Falling confetti",
+      "shape": "diamond",
+      "trajectory": "fall",
+      "count": 10,
+      "distance": 30
+    }
+  },
+  "particleShapes": {
+    "spark": "Spark",
+    "dot": "Dot",
+    "ring": "Ring",
+    "star": "Star",
+    "diamond": "Diamond"
+  },
+  "particleTrajectories": {
+    "burst": "Spread outward",
+    "rise": "Drift up",
+    "fall": "Drift down"
+  },
+  "motionReferences": {
+    "reaction-burst": "Local reaction burst",
+    "milestone": "Milestone accent",
+    "copy-check": "Copy → check → copy",
+    "draw-check": "Draw a completion mark",
+    "hold-fill": "Hold fill with early release",
+    "play-pause": "Play/pause icon handoff",
+    "chevron": "Directional chevron extension",
+    "card-detail": "Card → detail → card",
+    "settling-results": "Results viewport settles",
+    "sheet-snap": "Sheet snaps or returns",
+    "pending-result": "Pending → result in one toast",
+    "action-progress": "Progress inside the action",
+    "roll-digits": "Roll changed digits",
+    "reorder": "Show the reorder destination",
+    "selection-range": "Preview a selection range"
+  }
+}
+/* catalog:end */;
+
+export const { recipes, triggers, particlePresets, particleShapes, particleTrajectories, motionReferences } = catalog;
+const frameFactories = {
+  'directional-shift': directionalFrames,
+  'icon-turn': turnFrames,
+  'edge-reveal': revealFrames,
+};
+for (const recipe of recipes) {
+  if (Object.hasOwn(frameFactories, recipe.id)) recipe.keyframes = frameFactories[recipe.id];
+}
 
 const kindSelectors = new Map([
     ['control', 'button,a[href],summary,input:is([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio]),[role=button],[role=link],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]'],

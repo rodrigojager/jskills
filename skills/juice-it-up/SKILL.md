@@ -32,7 +32,7 @@ Roles are dispatched as needed, not as nine permanent agents.
 
 They apply in every stage. Breaking one is a workflow failure, even if the result looks good.
 
-1. **State does not live in the chat.** Every identity, decision, artifact, and piece of progress goes to the state directory through the `jiu` tool ([references/state.md](references/state.md)). Before acting on an existing run, read the state; after finishing a piece of work, record it before starting another.
+1. **State does not live in the chat.** Every identity, decision, artifact, and piece of progress goes to the state directory through the `jjuicer` tool ([references/state.md](references/state.md)). Before acting on an existing run, read the state; after finishing a piece of work, record it before starting another.
 2. **You are the only writer of the main state.** Workers write only to the paths you assigned them (drafts, evidence, previews of their own revision, reports). The lab only produces events in `events/inbox/`; you validate and incorporate them with `events-ingest`.
 3. **Three distinct authorizations, never implicit** ([references/decisions.md](references/decisions.md)):
    - *preview*: build an isolated demonstration of an exact revision. Does not touch the target.
@@ -50,10 +50,10 @@ They apply in every stage. Breaking one is a workflow failure, even if the resul
 ## State tool
 
 ```
-node <skill-dir>/scripts/jiu.mjs <command> ... --state <state-dir>
+jjuicer <command> ... --state <state-dir>
 ```
 
-`<skill-dir>` is the folder of this file. State directory: inside a jproject container (its work folder, usually `_work/`, holds a `WORKSPACE.md` whose front matter has `jproject: 1`; `jproject root --json` prints the paths), `_work/30-plan/juice-it-up/`, never inside the product repository; `jiu` defaults to it when run from inside a container. Outside a container, ask the user where to keep the state before `init`; do not assume the repository. Always pass `--state` as an absolute path. Commands, schemas, exit codes, and the resume protocol are in [references/state.md](references/state.md). Summary of daily use: `init`, `show`, `next`, `validate`, `check-stale`, `opp-add`, `variant-add`, `variant-revise`, `decide`, `skip-stage`, `preview-set`, `reviewed`, `task`, `events-ingest`, `media`, `serve`.
+State directory: inside a jproject container (its work folder, usually `_work/`, holds a `WORKSPACE.md` whose front matter has `jproject: 1`; `jproject root --json` prints the paths), `_work/30-plan/juice-it-up/`, never inside the product repository; `jjuicer` defaults to it when run from inside a container. Outside a container, ask the user where to keep the state before `init`; do not assume the repository. Always pass `--state` as an absolute path. Commands, schemas, exit codes, and the resume protocol are in [references/state.md](references/state.md). Summary of daily use: `init`, `show`, `next`, `validate`, `check-stale`, `opp-add`, `variant-add`, `variant-revise`, `decide`, `skip-stage`, `preview-set`, `reviewed`, `task`, `events-ingest`, `media`, `serve`.
 
 Exit code 3 means a rule or limit for authorization refused the action: do not work around it; resolve it with the user, or record the exception with `--over-limit` and a reason when the user asked for it.
 
@@ -86,7 +86,7 @@ Advance through the applicable checks and proposals before asking for a choice. 
 ### E0 — Initialize or resume
 
 1. Resolve the target: normalized URL, absolute code path, or both. Read [references/input-modes.md](references/input-modes.md) for the mode.
-2. `jiu init --url … --code … --workflow full|motion|seasonal`. Exit code 2 (`EXISTING_RUN`) identifies a compatible target and workflow. Use `--new` when asked for new work in the same workflow. Resumed runs created before workflow selection keep their existing seasonal offer/request rule.
+2. `jjuicer init --url … --code … --workflow full|motion|seasonal`. Exit code 2 (`EXISTING_RUN`) identifies a compatible target and workflow. Use `--new` when asked for new work in the same workflow. Resumed runs created before workflow selection keep their existing seasonal offer/request rule.
 3. **Resume** (follow [references/state.md#resume](references/state.md#resume)): `show` → `validate` → `check-stale` → `events-ingest` → reconcile `in_progress` tasks and `claimed` media → `next`. Do not repeat audits or generation just because the conversation is new.
 4. Check the real environment and record it in `capabilities.*`: available subagents, browser automation, git, Node/dev server, media CLI. Do not assume a framework, hosting, browser, or media generation.
 5. Set limits with the user only if they mentioned them; otherwise use the defaults (below) and state which they are in one line.
@@ -112,7 +112,7 @@ Each worker returns findings with evidence and confidence in `evidence/<role>.md
 
 Record the individual checks for this run in `evidence/checks.json` when the Lab will be used. Derive each result from the recorded evidence, including checks that passed, were blocked, or led to no suggestion. Link only the checks that led to a recorded opportunity. The format is documented in [the Lab procedure](subskills/lab/SUBSKILL.md#diagnostic-checks).
 
-E2 is never skipped silently. A role that truly does not apply is recorded with `jiu skip-stage R e2.<role> --reason "…"` (the reason reaches the user through `rulings`); recon and `consolidated.md` cannot be skipped.
+E2 is never skipped silently. A role that truly does not apply is recorded with `jjuicer skip-stage R e2.<role> --reason "…"` (the reason reaches the user through `rulings`); recon and `consolidated.md` cannot be skipped.
 
 **Stage gate.** [The CLI checks](references/state.md#stage-gate) recon, the selected workflow's reports and consolidation before accepting preview or implementation decisions. `next` lists the exact gaps.
 
@@ -120,14 +120,14 @@ E2 is never skipped silently. A role that truly does not apply is recorded with 
 
 1. Choose a few opportunities of highest value (up to `limits.maxOpportunities`). Weigh the observed problem or meaningful user moment, expected benefit, frequency and implementation cost. A working interaction can earn a small moment of delight on its own merits. Record each with `opp-add` (with `--paths` for the surface's files when there is code, to detect changes later) and `--depends`/`--conflicts` when there is a relationship.
 2. Ask the specialists in scope for useful alternatives. Every opportunity already has `V0 — keep original`. One proposal is enough when it addresses the brief. Additional alternatives should represent meaningful differences in interaction, content or composition.
-3. Each alternative is a file following [references/proposal.md](references/proposal.md). Workers write to `proposals/_drafts/`; you check the contract and record it with `variant-add` (`jiu` copies it to `proposals/O-xx/Vy/r1.md` and records the hash).
+3. Each alternative is a file following [references/proposal.md](references/proposal.md). Workers write to `proposals/_drafts/`; you check the contract and record it with `variant-add` (`jjuicer` copies it to `proposals/O-xx/Vy/r1.md` and records the hash).
 4. Continue to E5 for the full workflow, with E4 if the user has selected previews. In focused workflows, present the technically checked additions and proceed to E6 for the user's choice.
 
 ### E4 — Lab, only under selection
 
 Precondition: the stage gate is open (E1–E3 complete, see E2) and `decide … preview` is recorded by the user for each revision. Read [subskills/lab/SUBSKILL.md](subskills/lab/SUBSKILL.md) and follow the controller section: V0 baseline, building the mocks (parallel and isolated, up to the limit), `preview-set` with declared fidelity, the lab server, and instructions for the user. Never connect demonstrations to real mutations, payments, message sending, or production data.
 
-For motion alternatives in a recorded local mock, use the [Motion library or the element picker](subskills/lab/SUBSKILL.md#motion-library-in-the-lab), or use `jiu motion list --catalog` and `jiu motion stage`. Queue each suggestion against one verified element and the exact revision. Select a compatible effect, its preset and the intended product trigger. Use the variation request to tailor the treatment in a new mock to the user goal and this product's visual language. Follow the [motion design criteria](subskills/motion-media/SUBSKILL.md#small-moments-of-delight) and keep the source suggestion available. Test the real interaction in the mock before implementation approval.
+For motion alternatives in a recorded local mock, use the [Motion library or the element picker](subskills/lab/SUBSKILL.md#motion-library-in-the-lab), or use `jjuicer motion list --catalog` and `jjuicer motion stage`. Queue each suggestion against one verified element and the exact revision. Select a compatible effect, its preset and the intended product trigger. Use the variation request to tailor the treatment in a new mock to the user goal and this product's visual language. Follow the [motion design criteria](subskills/motion-media/SUBSKILL.md#small-moments-of-delight) and keep the source suggestion available. Test the real interaction in the mock before implementation approval.
 
 ### E5 — Set review
 
@@ -152,7 +152,7 @@ Read [subskills/implement/SUBSKILL.md](subskills/implement/SUBSKILL.md) and foll
 
 ### E8 — Verification and continuation
 
-Read [subskills/verify/SUBSKILL.md](subskills/verify/SUBSKILL.md) (integration mode). Review diffs and the rendered experience (desktop, touch, reduced motion) against the proposal's acceptance criteria, with the deferred and parked items from `jiu rulings R`. Findings within the criteria go as one complete list to one implementer, followed by one scoped re-review (up to `limits.reviewRounds` rounds); never one fixer per finding. Mark each item as `verified`, or `blocked` with evidence; leave incomplete what is incomplete. Then `fingerprint` the implemented opportunities, `set nextAction`, and offer the next useful action based on the remaining state (another proposal, a new round, pending mocks, or closing with `set phase closed`). The report to the user always includes **every** ruling you made in this run (`jiu rulings R`), in order, each with what it costs if wrong: that list is how decisions taken on the user's behalf reach them. Publishing only with its own authorization.
+Read [subskills/verify/SUBSKILL.md](subskills/verify/SUBSKILL.md) (integration mode). Review diffs and the rendered experience (desktop, touch, reduced motion) against the proposal's acceptance criteria, with the deferred and parked items from `jjuicer rulings R`. Findings within the criteria go as one complete list to one implementer, followed by one scoped re-review (up to `limits.reviewRounds` rounds); never one fixer per finding. Mark each item as `verified`, or `blocked` with evidence; leave incomplete what is incomplete. Then `fingerprint` the implemented opportunities, `set nextAction`, and offer the next useful action based on the remaining state (another proposal, a new round, pending mocks, or closing with `set phase closed`). The report to the user always includes **every** ruling you made in this run (`jjuicer rulings R`), in order, each with what it costs if wrong: that list is how decisions taken on the user's behalf reach them. Publishing only with its own authorization.
 
 ## Default limits
 
@@ -168,7 +168,7 @@ Read [subskills/verify/SUBSKILL.md](subskills/verify/SUBSKILL.md) (integration m
 | `allowedDependencies` | none new | each new dependency is the user's decision |
 | paid media | not authorized, budget 0 | see [references/media.md](references/media.md) |
 
-Change with `jiu set R limits.<key> <value>` when the user asks.
+Change with `jjuicer set R limits.<key> <value>` when the user asks.
 
 ## Presenting to the user
 
@@ -195,7 +195,7 @@ A skill does not create parallelism the environment does not offer. If there is 
 
 ## Reference files
 
-- [references/state.md](references/state.md) — state directory, schemas, `jiu` commands, resume, staleness, idempotency, archiving.
+- [references/state.md](references/state.md) — state directory, schemas, `jjuicer` commands, resume, staleness, idempotency, archiving.
 - [references/decisions.md](references/decisions.md) — decision and work states, transitions, authorizations, how to translate user remarks into commands.
 - [references/proposal.md](references/proposal.md) — proposal contract and template.
 - [references/dispatch.md](references/dispatch.md) — how to brief subagents, parallelism, failures, model.

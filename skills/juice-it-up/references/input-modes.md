@@ -8,7 +8,7 @@ The mode is recorded in `run.json` (`url`, `code`, `both`) and changes what each
 - Save the HTML to `evidence/recon/snapshot-<date>.html` and record `fingerprint R --url-snapshot <file>`.
 - Architecture, framework, and internal performance are **inferences**: mark them. Do not guess accessible semantics or implementation from pixels; record what only the code would confirm.
 - Mocks are independent demonstrations with enough context; state known differences in typography, content, and behavior. Never say the reproduction is the original application.
-- There is no E7 on the real target: `jiu` refuses `implement`. If the user later provides the code, start a `both` run (`init --url … --code … --new`) and cite the previous run in `brief.md`, reusing proposals and mocks as drafts. If there is an authorized editing integration (CMS, site editor), `decide … implement --external` is allowed only with that integration confirmed. Offer as the deliverable an implementation package (proposal + mock code + assets + criteria).
+- There is no E7 on the real target: `jjuicer` refuses `implement`. If the user later provides the code, start a `both` run (`init --url … --code … --new`) and cite the previous run in `brief.md`, reusing proposals and mocks as drafts. If there is an authorized editing integration (CMS, site editor), `decide … implement --external` is allowed only with that integration confirmed. Offer as the deliverable an implementation package (proposal + mock code + assets + criteria).
 
 ## Code only
 
@@ -21,7 +21,7 @@ The mode is recorded in `run.json` (`url`, `code`, `both`) and changes what each
 
 - Relate the published version to the code snapshot (commit, deploy date, `deployedVersion`). Compare the published page with the local rendering.
 - Identify relevant divergences (content, flags, A/B tests, CMS) **before** transferring a visual decision into files; record them in the recon.
-- Link every proposal to the version and surface evaluated (`jiu` records commit and fingerprint per opportunity).
+- Link every proposal to the version and surface evaluated (`jjuicer` records commit and fingerprint per opportunity).
 
 ## In all modes
 

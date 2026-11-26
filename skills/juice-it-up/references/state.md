@@ -1,13 +1,13 @@
 # Durable state, resume, and idempotency
 
-State cannot exist only in the chat. Everything another session would need to continue lives in the state directory, written by the `jiu` tool (`scripts/jiu.mjs`), which validates transitions and refuses unauthorized actions.
+State cannot exist only in the chat. Everything another session would need to continue lives in the state directory, written by the `jjuicer` tool, which validates transitions and refuses unauthorized actions.
 
 ## Where it lives
 
-- Inside a jproject container (its work folder, usually `_work/`, holds a `WORKSPACE.md` whose front matter has `jproject: 1`; `jproject root --json` prints the paths): `_work/30-plan/juice-it-up/runs/R-NNN/`. Never inside the product repository. Without `--state` or `JIU_STATE`, `jiu` finds the container by walking up from the current directory and uses this folder.
-- Outside a container: ask the user where to keep the state before `init`; do not assume the repository. Without a container, `--state` or `JIU_STATE`, `jiu` falls back to `<cwd>/.juice-it-up`.
+- Inside a jproject container (its work folder, usually `_work/`, holds a `WORKSPACE.md` whose front matter has `jproject: 1`; `jproject root --json` prints the paths): `_work/30-plan/juice-it-up/runs/R-NNN/`. Never inside the product repository. Without `--state` or `JIU_STATE`, `jjuicer` finds the container by walking up from the current directory and uses this folder.
+- Outside a container: ask the user where to keep the state before `init`; do not assume the repository. Without a container, `--state` or `JIU_STATE`, `jjuicer` falls back to `<cwd>/.juice-it-up`.
 
-Always pass `--state <absolute path of the state directory>`. `jiu` does not change `.gitignore`; when the user puts the directory inside a repository, ask whether to ignore it or version it (versioning keeps the history across machines; ignoring keeps the repository clean). Git worktrees are never used by this workflow.
+Always pass `--state <absolute path of the state directory>`. `jjuicer` does not change `.gitignore`; when the user puts the directory inside a repository, ask whether to ignore it or version it (versioning keeps the history across machines; ignoring keeps the repository clean). Git worktrees are never used by this workflow.
 
 ## Layout of a run
 

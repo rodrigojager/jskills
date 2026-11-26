@@ -60,7 +60,7 @@ For alternatives where motion is central: write the trigger, the sequence (befor
 
 ## Generated media
 
-Only describe in E3; draft or existing asset in E4; final in E7 with authorization and budget. Every generation goes through `jiu media claim` first (idempotency and budget) — see `references/media.md`. Do not install CLIs or log in on your own.
+Only describe in E3; draft or existing asset in E4; final in E7 with authorization and budget. Every generation goes through `jjuicer media claim` first (idempotency and budget) — see `references/media.md`. Do not install CLIs or log in on your own.
 
 ## Prohibited
 

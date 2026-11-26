@@ -5,9 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
-const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'jiu.mjs');
+const CLI = process.env.JJUICER_TEST_BIN || 'jjuicer';
 
 function sandbox() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jiu-'));
@@ -19,7 +18,7 @@ function sandbox() {
   fs.writeFileSync(draft, '# proposal\n');
   const state = path.join(root, 'state');
   const jiu = (...args) => {
-    const r = spawnSync(process.execPath, [CLI, ...args, '--state', state], { encoding: 'utf8' });
+    const r = spawnSync(CLI, [...args, '--state', state], { encoding: 'utf8' });
     return { code: r.status, out: r.stdout + r.stderr };
   };
   return { root, code, draft, state, jiu };
@@ -376,7 +375,7 @@ test('without --state, a jproject container keeps the state in its work folder',
   fs.writeFileSync(path.join(product, 'WORKSPACE.md'), '# Product map\n');
   const env = { ...process.env };
   delete env.JIU_STATE;
-  const r = spawnSync(process.execPath, [CLI, 'init', '--code', product], { encoding: 'utf8', cwd: product, env });
+  const r = spawnSync(CLI, ['init', '--code', product], { encoding: 'utf8', cwd: product, env });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(fs.existsSync(path.join(work, '30-plan', 'juice-it-up', 'runs', 'R-001', 'run.json')));
   assert.ok(!fs.existsSync(path.join(product, '.juice-it-up')));

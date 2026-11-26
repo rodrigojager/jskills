@@ -60,7 +60,7 @@ Inputs: the brief, the open findings (verbatim), the report with the appended fi
 
 ## Mode 3 — Integration verification (E8)
 
-Inputs: the approved revision (`proposals/<O>/<V>/r<n>.md`), its mock and critique when recorded, `tasks/T-*.md` with reports and reviews, the implementation branch and base commit, applicable evidence reports, and the deferred and parked items the controller recorded (`jiu rulings R`). In focused workflows verify the addition against its approved behavior and use the workflow-specific motion or seasonal checks.
+Inputs: the approved revision (`proposals/<O>/<V>/r<n>.md`), its mock and critique when recorded, `tasks/T-*.md` with reports and reviews, the implementation branch and base commit, applicable evidence reports, and the deferred and parked items the controller recorded (`jjuicer rulings R`). In focused workflows verify the addition against its approved behavior and use the workflow-specific motion or seasonal checks.
 
 1. **Diff scope.** `git diff <base>..<branch> --stat` and the full diff. Does every change belong to a task of the chosen revision? Something from another opportunity, a refactor outside scope, an unapproved new dependency, leftover lab code? Classify each finding: **introduced**, **regression**, or **pre-existing**.
 2. **Real rendering.** Run the project from its own checkout, on the implementation branch (dev server in the background). On the affected surface: desktop 1440 and mobile 390, first visit and repeat, keyboard, touch (emulated), `prefers-reduced-motion` (emulated in the browser), 200% zoom, console. Capture before (V0) and after in `reviews/verify/`.

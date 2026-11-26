@@ -1,0 +1,39 @@
+jjuicer — {{juice-it-up workflow state}}
+
+{{Global options}}
+  --state <dir>           {{Session data directory}}
+                          {{Defaults to $JIU_STATE, then the jproject work directory or ./.juice-it-up.}}
+  --lang {{LANGUAGES}}         {{CLI language and initial Lab language}} ($JIU_LANG)
+  --theme light|dark|system   {{Initial Lab theme}} ($JIU_THEME)
+
+  init --url <u> --code <dir> [--workflow full|motion|seasonal] [--title t] [--new]
+  list [--url u] [--code dir] [--all]                  {{list runs}}
+  show <R> [--json] | next <R> | validate <R>          {{read, next action, consistency}}
+  set <R> <key> <value> [--quote "..."]                phase, nextAction, limits.*, capabilities.*, authorizations
+  opp-add <R> --title t --surface s --location l [--paths p...] [--depends O-..] [--conflicts O-..]
+  variant-add <R> <O-01> --name n --axis a --file draft.md
+  variant-revise <R> <O-01/V2> --file draft.md --reason r
+  decide <R> <O-01/V2/r1> <undecided|preview|rejected|deferred|implement> --quote "..." [--reason r] [--replace]
+  decide <R> <O-01> <open|deferred|dismissed|keep-original> --quote "..."
+  recommend <R> <O-01/V2/r1>                       {{recommend this exact revision for batch approval}}
+  batch <R> [--json]                                {{list recommended revisions and their batch ID}}
+  approve-all <R> --batch <id> --quote "..."        {{approve this exact batch for implementation}}
+  work <R> <O-01/V2/r1> <state> [--evidence e]
+  preview-set <R> <O-01/V2/r1> --path previews/O-01/V2/r1 --fidelity "..."
+  composition-set <R> <C-01> --refs O-01/V2/r1 O-02/V1/r1 --path previews/_composition/C-01 [--conflicts "..."]
+  reviewed <R> <O-01/V2/r1> --file reviews/x.md [--self]
+  skip-stage <R> <e2.ux|e2.art-direction|e2.motion-media|e2.a11y-perf|e2.seasonal> --reason "..."
+  ruling <R> "<decision and why>" [--ref O-01/V2/r1|T-001] [--cost "..."] | rulings <R>
+{{Stage gate: preview and implementation require recon, consolidation and the selected workflow's E2 reports.}}
+  {{Use next <R> for the exact requirements of any run.}}
+  fingerprint <R> <O-01> --paths p... [--revalidated] | fingerprint <R> --url-snapshot file
+  check-stale <R> [--url-snapshot file]
+  media <R> claim --spec "..." --estimate n --ref O-01/V2/r1 | done --key k --path p --cost n | fail --key k | list
+  task <R> add --ref O-01/V2/r3 --files f... | start T-001 [--agent id] | done T-001 --evidence e | block T-001 --evidence e | list
+  events-ingest <R>
+  motion list [--catalog]
+  motion stage <R> <ref> --recipe like-pop@1 --selector "#like" [--duration 240] [--trigger click] [--note "..."]
+        [--preset <id>] [--options <json>] [--reference <id>] [--variation-of <source>]
+  serve <R> [--port 4977]
+
+Exit codes: 0=ok, 1=error, 2=existing run, 3=refused by rule/authorization, 4=problems found.

@@ -53,7 +53,7 @@ Deliver artifacts as file paths, not pasted into the prompt. Do not paste the ac
    - `DONE_WITH_CONCERNS`: read the concerns first. Correctness or scope concerns are resolved before the work moves on; observations are noted.
    - `NEEDS_CONTEXT`: provide what is missing and resume the same worker.
    - `BLOCKED`: find the cause and change something — more context (same model), more reasoning (a more capable model), a smaller task, or a correction to the brief. A design question goes to the user. Never re-dispatch unchanged.
-6. **Rulings.** Every decision you take on the user's behalf (a technical conflict, a parked finding, a deferred minor, an over-limit you chose not to take) is recorded with `jiu ruling R "<decision and why>" --ref … --cost "<what it costs if wrong>"`. Decisions about what the user sees or chose are not rulings: ask.
+6. **Rulings.** Every decision you take on the user's behalf (a technical conflict, a parked finding, a deferred minor, an over-limit you chose not to take) is recorded with `jjuicer ruling R "<decision and why>" --ref … --cost "<what it costs if wrong>"`. Decisions about what the user sees or chose are not rulings: ask.
 
 ## Separating creation from evaluation
 
