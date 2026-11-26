@@ -93,6 +93,8 @@ pub fn init(opts: InitOptions, cfg: &Config) -> Result<()> {
         ("AGENTS.md", "product/AGENTS.md"),
         ("WORKSPACE.md", "product/WORKSPACE.md"),
         ("README.md", "product/README.md"),
+        ("CHANGELOG.md", "product/CHANGELOG.md"),
+        ("CODING-STANDARDS.md", "product/CODING-STANDARDS.md"),
         (".gitignore", "product/gitignore"),
         (".env.example", "product/env.example"),
     ] {

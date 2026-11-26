@@ -11,6 +11,8 @@ One row per folder (and relevant subfolder) of this repository. Keep it portable
 
 ## Allowed Markdown files
 - `README.md`
+- `CHANGELOG.md` (root only): what each approved delivery changed and why
+- `CODING-STANDARDS.md` (root only): the rules a review checks in this code
 - `AGENTS.md` (root, and folders with their own rules, up to the second level)
 - `WORKSPACE.md` (root only)
 

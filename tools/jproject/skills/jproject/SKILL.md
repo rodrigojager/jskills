@@ -33,6 +33,7 @@ my-game/                     the container: open your agent here (any disk, any 
 ├── .claude/skills/          a junction to .agents/skills/: the same folder, do not edit separately
 ├── .claude/settings.json    Claude Code project settings
 ├── product/                 the ONLY git repository: what builds, runs, tests and ships
+│                            (with README.md, CHANGELOG.md and CODING-STANDARDS.md)
 ├── _secrets/                real .env files, keys, certificates (outside git; may be read, never copied)
 └── _work/                   everything AI-generated (not versioned)
     ├── WORKSPACE.md         the map: folders, routing table, storage, active items
@@ -63,15 +64,20 @@ Use the routing table in `_work/WORKSPACE.md` (section 3) as the source of truth
 | a plan | `_work/30-plan/` (`PLAN.md`, `PROGRESS.md`, `DIVERGENCES.md`) |
 | an ADR, a glossary entry, a doc draft | `_work/10-docs/` |
 | a mock or a preview | `_work/20-design/` |
-| a handoff for the next session | `_work/40-handoff/<workstream>.md` (overwrite it) |
+| a handoff or resume note for the next session | `_work/40-handoff/<workstream>.md` (overwrite it; `jproject new handoff` creates it with its sections) |
 | a helper script | `_work/50-tools/` |
 | a log, a dump, a temporary build | `_work/00-tmp/` |
 | an option that needs the user's yes or no | `_work/70-proposals/<name>/PROPOSAL.md` |
 | material received from outside | `_work/60-intake/<name>/INTAKE.md` |
 | future ideas | `_work/80-ideas/IDEAS.md` |
+| what an approved delivery changed and why | `product/CHANGELOG.md` (versioned with the code) |
+| a coding standard: how code here is named, organized and reused | `product/CODING-STANDARDS.md` (versioned with the code) |
 
-Never put any of these in `product/`: no AI artifacts, doc drafts, ADRs, plans, logs, handoffs, helper scripts or
-`.scratch/`. `product/` holds only what the product needs to build, run, test and ship.
+Never put any of the `_work/` items in `product/`: no AI artifacts, doc drafts, ADRs, plans, logs, handoffs, helper
+scripts or `.scratch/`. `product/` holds only what the product needs to build, run, test and ship. Its `README.md`
+says what the product does, its `CHANGELOG.md` gets one entry per approved delivery, and its `CODING-STANDARDS.md`
+holds the rules a review checks in the code: read it before naming or placing new code. No other Markdown file is
+allowed there unless `product/WORKSPACE.md` lists it.
 
 ## Hard rules
 
@@ -133,7 +139,7 @@ Run them from inside the container or from `product/`.
 
 The independent jtasks v2 stores its runtime under the container's `jtasks_data` folder, in a `v2` subdirectory. The default is `_work/30-plan/jtasks/v2`. It resolves the Git repository in `product/`; inspect with `jproject root` and the jtasks v2 read commands. Legacy run files are not migrated automatically.
 
-jproject 0.1.3 supports the native v2 read and cleanup contracts. Reset refuses legacy data, incomplete or blocked runs and unrecognized data; it previews the exact permanent cleanup and preserves the shared database. `jproject tools install jtasks` enables an already installed native v2 CLI; `update` delegates to its native updater, and `uninstall` disables integration without removing the separately installed CLI or data. Install the native distribution and any plugins separately from trusted sources.
+jproject 0.1.4 creates `product/CHANGELOG.md` and `product/CODING-STANDARDS.md` and allows them at the product root. Since 0.1.3 it supports the native v2 read and cleanup contracts. Reset refuses legacy data, incomplete or blocked runs and unrecognized data; it previews the exact permanent cleanup and preserves the shared database. `jproject tools install jtasks` enables an already installed native v2 CLI; `update` delegates to its native updater, and `uninstall` disables integration without removing the separately installed CLI or data. Install the native distribution and any plugins separately from trusted sources.
 
 The `jtasks_data` key in `_work/WORKSPACE.md` sets the base folder for one container. Do not save a global setting for a single project.
 

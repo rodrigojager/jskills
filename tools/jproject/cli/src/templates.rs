@@ -15,6 +15,8 @@ pub const EMBEDDED: &[(&str, &str)] = embed![
     "product/AGENTS.md",
     "product/WORKSPACE.md",
     "product/README.md",
+    "product/CHANGELOG.md",
+    "product/CODING-STANDARDS.md",
     "product/gitignore",
     "product/env.example",
     "work/WORKSPACE.md",

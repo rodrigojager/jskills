@@ -7,6 +7,8 @@
 
 ### Hard rules inside a container
 - `product/` is the only git repository. Only what the product needs to build, run, test and ship goes there. No AI artifacts, doc drafts, ADRs, plans, logs, handoffs, helper scripts or `.scratch/`.
+- `product/CHANGELOG.md` is part of the product and is versioned with the code: one entry per approved delivery, saying what changed and why. Commit messages stay short.
+- `product/CODING-STANDARDS.md` holds the rules a review checks in the product's code (names, organization, reuse). Read it before naming or placing new code.
 - Everything AI-generated goes to `_work/`, in the folder the routing table of `_work/WORKSPACE.md` names.
 - One canonical file per artifact, edited in place. No `_v2`, `_final`, `_old`, `_copy`, dated duplicates, backups or copies "for safety".
 - Alternatives only in `_variants/<artifact>/`. Only the user consolidates; then replace the canonical file and delete that `_variants/<artifact>/` folder at once. Mention pending variants when you finish.

@@ -154,6 +154,9 @@ pub fn run(c: &Container, opts: &CheckOptions) -> Vec<Finding> {
             let r = util::rel(&product, path);
             let depth = r.matches('/').count();
             let allowed = name == "README.md"
+                // The changelog and the coding standards are versioned with the code they describe,
+                // at the product root only.
+                || (depth == 0 && (name == "CHANGELOG.md" || name == "CODING-STANDARDS.md"))
                 || (name == "AGENTS.md" && depth <= 2)
                 || (name == "WORKSPACE.md" && depth == 0)
                 || listed_md(&allowed_md, &r);

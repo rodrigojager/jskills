@@ -10,7 +10,7 @@ Agents fill project folders with plans, ADR drafts, HTML renders, mocks, handoff
 my-game/                     the container: open your agent here (any disk, any path)
 ├── AGENTS.md                entry rules for every agent (CLAUDE.md only imports it)
 ├── .agents/skills/          project skills (.claude/skills is a junction to it)
-├── product/                 the ONLY git repository: build, run, test, ship
+├── product/                 the ONLY git repository: build, run, test, ship (README.md, CHANGELOG.md, CODING-STANDARDS.md)
 ├── _secrets/                real .env, keys, certificates (outside git)
 └── _work/                   everything agents produce, not versioned
     ├── WORKSPACE.md         the map: folders, routing table, storage, active items

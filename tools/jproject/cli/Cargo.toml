@@ -1,6 +1,6 @@
 [package]
 name = "jproject"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 description = "Creates and lints AI workspace containers: a clean versioned product folder plus a work folder for everything agents produce."
 license = "MIT"

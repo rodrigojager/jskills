@@ -49,12 +49,14 @@ This is the map of everything in this container. Sections between `jproject:auto
 | a preview/screenshot | `{{work_dir}}/20-design/previews/` |
 | a heavy source asset (.blend, .psd...) | `{{work_dir}}/25-source-assets/` |
 | a plan / progress / divergence update | `{{work_dir}}/30-plan/` |
-| a handoff | `{{work_dir}}/40-handoff/<workstream>.md` |
+| a handoff or resume note | `{{work_dir}}/40-handoff/<workstream>.md` |
 | a helper script/tool | `{{work_dir}}/50-tools/` |
 | material brought from outside | `{{work_dir}}/60-intake/<name>/` |
 | something awaiting a yes/no | `{{work_dir}}/70-proposals/<name>/` |
 | a future idea | `{{work_dir}}/80-ideas/IDEAS.md` |
 | code, final assets, tests, build/deploy config | `{{product_dir}}/` |
+| what an approved delivery changed and why | `{{product_dir}}/CHANGELOG.md` |
+| a coding standard (how code here is named, organized, reused) | `{{product_dir}}/CODING-STANDARDS.md` |
 | a secret | `{{secrets_dir}}/` |
 
 ## 4. Storage

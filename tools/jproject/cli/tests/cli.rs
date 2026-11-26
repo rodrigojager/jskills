@@ -86,7 +86,7 @@ fn init_creates_the_full_tree() {
     env.init();
     let mut expected = vec![
         "AGENTS.md", "CLAUDE.md", ".agents/skills", ".claude/settings.json", ".claude/skills",
-        "product/.git", "product/AGENTS.md", "product/WORKSPACE.md", "product/README.md",
+        "product/.git", "product/AGENTS.md", "product/WORKSPACE.md", "product/README.md", "product/CHANGELOG.md", "product/CODING-STANDARDS.md",
         "product/.gitignore", "product/.env.example", "_secrets/.env", "_work/WORKSPACE.md",
         "_work/10-docs/GLOSSARY.md", "_work/10-docs/BACKLOG.md", "_work/10-docs/adr", "_work/10-docs/_render",
         "_work/20-design/mocks-img", "_work/20-design/mock-html", "_work/20-design/previews",
@@ -204,6 +204,24 @@ fn check_md_in_product() {
     // AGENTS.md deeper than the second level is not allowed.
     env.write("product/a/b/c/AGENTS.md", "x");
     assert_rule(&env, "md-in-product", true);
+}
+
+#[test]
+fn check_changelog_and_standards_are_allowed_at_the_product_root_only() {
+    for file in ["CHANGELOG.md", "CODING-STANDARDS.md"] {
+        let env = Env::new();
+        env.init();
+        // The rule itself allows it: a product map written before these files existed does not list them.
+        let ws = fs::read_to_string(env.p("product/WORKSPACE.md")).unwrap();
+        let unlisted: String = ws.lines().filter(|l| !l.contains(file)).map(|l| format!("{l}\n")).collect();
+        assert_ne!(ws, unlisted, "{file} is listed by the template");
+        fs::write(env.p("product/WORKSPACE.md"), unlisted).unwrap();
+        env.write(&format!("product/{file}"), "# Title\n");
+        env.check().success();
+        // Anywhere else it is a Markdown file like any other.
+        env.write(&format!("product/docs/{file}"), "x");
+        assert_rule(&env, "md-in-product", true);
+    }
 }
 
 #[test]
