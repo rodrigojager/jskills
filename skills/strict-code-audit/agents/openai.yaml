@@ -1,0 +1,5 @@
+interface:
+  display_name: "Strict Code Audit"
+  short_description: "Deep correctness and code-quality audit"
+policy:
+  allow_implicit_invocation: false

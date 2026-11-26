@@ -1,0 +1,5 @@
+interface:
+  display_name: "Improve by reference"
+  short_description: "Loop until the work beats a real reference, blind"
+policy:
+  allow_implicit_invocation: false

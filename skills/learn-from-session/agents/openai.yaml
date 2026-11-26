@@ -1,0 +1,5 @@
+interface:
+  display_name: "Learn From Session"
+  short_description: "Session retrospective with proposals"
+policy:
+  allow_implicit_invocation: false

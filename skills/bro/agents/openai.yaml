@@ -1,0 +1,5 @@
+interface:
+  display_name: "Bro"
+  short_description: "Say the last message in plain words"
+policy:
+  allow_implicit_invocation: false

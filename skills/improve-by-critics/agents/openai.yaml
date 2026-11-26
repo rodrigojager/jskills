@@ -1,0 +1,13 @@
+interface:
+  display_name: "Improve by critics"
+  short_description: "Generate evidence-based continuous improvement prompts"
+  default_prompt: "Use $improve-by-critics to generate a prompt for continuous, verifiable improvement of my project."
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: false

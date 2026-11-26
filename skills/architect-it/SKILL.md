@@ -1,0 +1,86 @@
+---
+name: architect-it
+description: Design the shape of a change before any code is written (the data structures, signatures, module boundaries and files it touches), chosen between two candidate shapes. For a plan, write that shape slice by slice as the child PLAN-architecture.md, which to-jtasks then hands to each task. Optional, never a prerequisite of a jtasks run. Use for /architect-it, "architect this", "design this", and when the user wants a plan's tasks to start from a designed shape.
+disable-model-invocation: true
+---
+
+# Architect it
+
+Jumping to code locks in whatever shape came first. Decide the shape on paper, where changing it costs nothing.
+
+This step is optional. A plan can be sliced into tasks without it. It pays off when several slices touch the same modules, when the data shape is not obvious, or when many agents will build in parallel and must agree on boundaries.
+
+## The method
+
+1. **Trace every system the change touches**: the modules, the data that flows through them, who owns each piece of state, the callers. Read the ADRs that cover those areas (`python <adr-update skill>/scripts/adr.py index <adr-dir>`), the glossary and the project's standards. A shape that contradicts an ADR is not a candidate, unless the user changes the intent.
+2. **Sketch two different shapes**: the types and data structures, the signatures, the module boundaries. Two real alternatives, not one design and a strawman.
+3. **Pick** the one where each piece of state has one owner, each task has one way to do it, and callers need to know the least. If workarounds keep appearing, redesign instead of patching.
+4. **Record the pick where it belongs.** Most picks are part of the design and live in this document. A pick that later work must respect and that is expensive to undo (an architecture, a technology, a method) is an ADR: `adr-update` records it, with the other shape under `Decided against`.
+
+Name things in the project's own words (the glossary, the existing code). When `codebase-design` is installed, read it and use its vocabulary for the structure: module, interface, seam, depth.
+
+For a large or contested design, run `arena` instead of sketching alone: several candidates, one synthesis.
+
+## Ask ahead
+
+This skill runs before the work starts, so it is a moment to ask. While designing, look for anything that would stop an agent halfway through a slice: a choice only the user can make, an interface another team owns, data whose meaning is unclear, a limit nobody stated. Ask the user now, in one round, each question with its options, what follows from each and your recommendation. Write the answers into the slices. What does not depend on the user is decided here, with one line on why. Once the run starts, nobody is asked.
+
+## For a change in the conversation
+
+Reply with the two shapes side by side (a table, or two short code blocks), the pick and why, what the pick leaves out, and the order of work. Then stay in the loop while the implementation fills it in: when the code pushes back on the shape, come back here instead of bending the code around it.
+
+## For a plan
+
+The input is the `PLAN.md` written by `to-plan` and its children. The output is one more child beside it, `PLAN-architecture.md` (in a jproject container, in `_work/30-plan/`), listed under Parts in `PLAN.md`. It does not slice the work into tasks and it writes no code. Like the plan, it is written in English.
+
+```md
+# Architecture: <plan title>
+
+Kind: architecture. The shape of each slice of the work, for the tasks that build it.
+Part of [PLAN.md](PLAN.md).
+
+## Shared shape
+
+<What every slice depends on: the core types and data structures, the module map, who owns which state,
+the conventions all slices follow, the ADRs that govern them (ADR-0003).>
+
+## Slices
+
+| ID | Slice | Depends on | Writes | Size |
+| --- | --- | --- | --- | --- |
+| A1 | <what it delivers> | - | `src/orders/` | S |
+| A2 | <what it delivers> | A1 | `src/billing/` | M |
+
+## A1: <slice title>
+
+- Delivers: <the use cases or requirements it covers, by their IDs>
+- Shape: <the types, signatures and module boundaries of this slice>
+- Files: <created and changed paths>
+- Reuses: <existing modules, helpers and components to use, with paths>
+- Must not change: <interfaces and behavior this slice leaves alone>
+- Decided here: <the choices already made for this slice, so that the task does not reopen them>
+- Check: <how the slice is shown to work, from the plan's How to demonstrate>
+- Size: <S, M or L, with the reason: files touched, new against changed code, unknowns, risk>
+```
+
+Rules for the slices:
+
+- **Vertical and checkable.** A slice delivers something that can be shown to work on its own, not a layer.
+- **Self-contained sections.** A task reads the Shared shape and its own section, nothing else. Do not write "as in A1": repeat the two lines.
+- **Disjoint writes where possible.** Slices that write different files can run at the same time. When two must write the same file, make one depend on the other, or split the file first (Separate Before Serializing Shared State).
+- **Exact headings.** `to-jtasks` copies a section by its heading, so keep `## A1: <title>` exactly as the Slices table names it.
+- **Honest sizes.** The size and its reason are the estimator's evidence. Name the unknowns instead of rounding them away.
+- Paths and code are welcome here. This child is where they belong, not `PLAN.md`.
+
+## How it reaches the tasks
+
+Nothing is added to the jtasks intent format. The child is ordinary plan text, and `to-jtasks` already knows how to copy plan text into a task:
+
+- a **read entry** makes its helper write a small file holding only one section (`{"read": "{id}-shape", "from": [{"file": "PLAN-architecture.md", "section": "A1: <title>"}]}`), and the task's context gets one line pointing to that file;
+- the Shared shape becomes one read file that every task shares;
+- the paths under `Files` become the task's reservations;
+- the Slices table can be looked up by ID for the size, which the estimate reads.
+
+So each task opens its own slice and the shared shape, and never the whole plan.
+
+**Reply:** the path, the slices with their dependencies, the decisions made and the ADRs recorded, and what stays unknown until someone runs it.

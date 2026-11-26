@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #5d6878; --line: #d5dae2; --lane: #eef1f5; --faint: #c3cad6;
+    --node: #ffffff; --node-line: #9aa5b5; --accent: #1f6feb; --accent-soft: #dbe8ff; --warn: #b42318;
+    --code: #f0f2f6; --shadow: 0 1px 2px rgba(16, 24, 40, .08), 0 4px 14px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f131a; --panel: #171c26; --ink: #e6eaf1; --muted: #9aa5b5; --line: #2a3140; --lane: #141923; --faint: #3b4558;
+      --node: #1c2330; --node-line: #55627a; --accent: #6ea8ff; --accent-soft: #1d3157; --warn: #ff8a80;
+      --code: #10141c; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 28px 32px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
+  .summary { margin: 0; color: var(--muted); max-width: 80ch; }
+  .example { margin: 14px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; max-width: 80ch; }
+  .example b { font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; padding: 16px 32px 8px; max-width: 1500px; margin: 0 auto; align-items: start; }
+  main.stacked { grid-template-columns: 1fr; }
+  main.stacked .panel { position: static; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .panel { position: static; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  .scroll { overflow: auto; padding: 12px; }
+  #fit { position: relative; margin: 0 auto; }
+  .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .lane { position: absolute; left: 0; right: 0; background: var(--lane); border-radius: 8px; }
+  .lane span { position: absolute; left: 12px; top: 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  svg.edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .edge { fill: none; stroke: var(--node-line); stroke-width: 2; marker-end: url(#arrow); transition: opacity .35s, stroke .35s; }
+  .edge.focus { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 8 7; marker-end: url(#arrow-focus); animation: flow 1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -15; } }
+  .dot { fill: var(--accent); }
+  .node, .edge-label { position: absolute; transition: opacity .35s, transform .35s, border-color .35s, box-shadow .35s; }
+  .node { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 6px 10px; background: var(--node); border: 2px solid var(--node-line); border-radius: 10px; font-weight: 600; font-size: 14.5px; line-height: 1.25; cursor: default; }
+  .node small { font-weight: 400; font-size: 11.5px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .node.store { border-radius: 10px / 22px; }
+  .node.external { border-style: dashed; }
+  .node.person { border-radius: 33px; }
+  .node.focus { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); transform: scale(1.04); z-index: 2; }
+  .edge-label { transform: translate(-50%, -50%); padding: 2px 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; font-size: 12px; color: var(--muted); max-width: 98px; text-align: center; line-height: 1.25; z-index: 3; overflow-wrap: anywhere; }
+  .edge-label.focus { color: var(--accent); border-color: var(--accent); font-weight: 600; z-index: 4; }
+  .hidden { opacity: 0 !important; pointer-events: none; }
+  .node.seen { color: var(--muted); border-color: var(--faint); }
+  .edge.seen { stroke: var(--faint); marker-end: url(#arrow-seen); }
+  .edge-label.seen { color: var(--muted); border-color: var(--line); }
+  .panel { padding: 18px 20px 16px; position: sticky; top: 12px; }
+  .step-count { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+  .panel h2 { margin: 4px 0 8px; font-size: 20px; line-height: 1.3; }
+  .panel p { margin: 0 0 10px; }
+  .panel code, .notes code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+  pre { background: var(--code); border-radius: 8px; padding: 10px 12px; overflow: auto; font: 12.5px/1.45 ui-monospace, Consolas, monospace; margin: 0 0 10px; }
+  .where { margin: 0 0 6px; padding: 0; list-style: none; font: 12.5px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); }
+  .where li::before { content: "↳ "; }
+  .steps-list { margin: 8px 0 0; padding-left: 20px; }
+  .steps-list li { cursor: pointer; margin: 2px 0; }
+  .steps-list li:hover { color: var(--accent); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
+  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .dots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .dots button { width: 12px; height: 12px; padding: 0; border-radius: 50%; background: var(--line); border: none; }
+  .dots button.done { background: var(--node-line); }
+  .dots button.now { background: var(--accent); transform: scale(1.3); }
+  .keys { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; padding: 12px 32px 40px; max-width: 1500px; margin: 0 auto; }
+  .notes .card { padding: 14px 18px; }
+  .notes h3 { margin: 0 0 6px; font-size: 15px; }
+  .notes ul { margin: 0; padding-left: 20px; }
+  .notes li { margin: 3px 0; }
+  .errors { margin: 16px 32px; padding: 12px 16px; border: 2px solid var(--warn); border-radius: 10px; color: var(--warn); background: var(--panel); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  @media (prefers-reduced-motion: reduce) { .edge.focus { animation: none; } .node, .edge-label, .edge { transition: none; } }
+  @media print { .controls, .dots, .keys { display: none; } .panel { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p class="summary" id="summary"></p>
+  <p class="example" id="example" hidden></p>
+</header>
+<div class="errors" id="errors" hidden></div>
+<main>
+  <div class="card scroll" id="frame"><div id="fit"><div class="stage" id="stage">
+    <svg class="edges" id="edges" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--node-line)"/></marker>
+        <marker id="arrow-focus" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/></marker>
+        <marker id="arrow-seen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--faint)"/></marker>
+      </defs>
+    </svg>
+  </div></div></div>
+  <aside class="card panel">
+    <div aria-live="polite">
+      <div class="step-count" id="count"></div>
+      <h2 id="step-title"></h2>
+      <div id="step-body"></div>
+    </div>
+    <div class="controls">
+      <button id="prev" aria-label="Previous step">← Back</button>
+      <button id="next" class="primary" aria-label="Next step">Next →</button>
+      <button id="play" aria-pressed="false">▶ Play</button>
+      <button id="all" aria-pressed="false">Whole picture</button>
+    </div>
+    <div class="dots" id="dots"></div>
+    <p class="keys" id="keys">Keys: ← → to move, Home and End to jump, Space to play.</p>
+  </aside>
+</main>
+<section class="notes" id="notes"></section>
+
+<script>
+/* ---------------------------------------------------------------------------------------------
+   DATA. Replace this object. Everything below it is the renderer and stays as it is.
+
+   lanes   optional list of row labels, top to bottom (who or where: Browser, API, Database).
+   nodes   { id, label, lane, col, sub?, kind? }   lane and col are positions on the grid, from 0.
+           kind: "person", "store" (data at rest), "external" (not ours). Label: four words at most.
+           Keep to 4 columns and 4 lanes. A bigger subject is several pages, not a bigger grid.
+           Place nodes so that no arrow has to cross a node it does not touch.
+   edges   { id, from, to, label?, bend? }         label: about 22 characters. Arrows between the same
+           two nodes separate on their own. bend (pixels) curves one arrow around something.
+   steps   { title, text, show: [ids], focus?: [ids], where?: ["path:line"], code? }
+           Each step reveals the ids in "show" and keeps what earlier steps revealed. Showing an
+           edge also shows its two nodes. "focus" is what is highlighted (default: what it shows).
+           In text, **bold** and `code` work, and a blank line starts a new paragraph.
+   notes   [{ title, items: [text] }]               cards under the diagram (where things live, gotchas).
+   lang    the language of the page ("en", "pt-BR", ...). Write every text in the reader's language.
+   labels  the page's own controls, when the reader's language is not English. Any subset of:
+           { back, next, play, pause, all, step, keys, problems }. In "step", {n} and {total} are
+           replaced, as in "Passo {n} de {total}".
+--------------------------------------------------------------------------------------------- */
+window.EXPLAINER = {
+  title: "How a password reset works",
+  summary: "The app never emails a password. It emails a one-time link that proves the person owns the address, and only then lets them choose a new password.",
+  example: "The case we follow: Ana forgot her password and asks for a reset from the login page.",
+  lanes: ["Ana's browser", "Our server", "Outside"],
+  nodes: [
+    { id: "form", label: "Reset form", lane: 0, col: 0, kind: "person", sub: "web/reset.html" },
+    { id: "api", label: "Reset endpoint", lane: 1, col: 1, sub: "api/reset.py" },
+    { id: "tokens", label: "Reset tokens", lane: 1, col: 2, kind: "store", sub: "table reset_tokens" },
+    { id: "mail", label: "Email service", lane: 2, col: 2, kind: "external" },
+    { id: "link", label: "Link in the email", lane: 0, col: 3, kind: "person" },
+    { id: "users", label: "Users", lane: 1, col: 0, kind: "store", sub: "table users" }
+  ],
+  edges: [
+    { id: "ask", from: "form", to: "api", label: "POST /reset {email}" },
+    { id: "save", from: "api", to: "tokens", label: "store hash of token" },
+    { id: "send", from: "api", to: "mail", label: "send link with token" },
+    { id: "deliver", from: "mail", to: "link", label: "email" },
+    { id: "open", from: "link", to: "api", label: "POST /reset/confirm" },
+    { id: "check", from: "api", to: "tokens", label: "token valid and unused?" },
+    { id: "update", from: "api", to: "users", label: "set new password hash" }
+  ],
+  steps: [
+    { title: "Ana asks for a reset", show: ["ask"], where: ["web/reset.html:12", "api/reset.py:30"],
+      text: "Ana types her email in the **reset form** and submits it. The browser sends only the email address to our server.\n\nThe server answers \"if this address exists, we sent a link\" either way, so nobody can use the form to discover who has an account." },
+    { title: "The server creates a one-time token", show: ["save"], where: ["api/reset.py:44"],
+      text: "A **token** is a long random string that works like a single-use key. The server generates one and stores only its **hash** (a one-way fingerprint), with an expiry time 30 minutes ahead.\n\nStoring the hash means that someone who reads the database still cannot use the tokens in it." },
+    { title: "The link goes out by email", show: ["send", "deliver"], where: ["api/reset.py:58"],
+      text: "The server asks the **email service** to send Ana a link that carries the token. This is the step that proves identity: only someone who can open Ana's mailbox gets the link." },
+    { title: "Ana opens the link and picks a password", show: ["open"], where: ["web/confirm.html:8"],
+      text: "The link opens a page where Ana types a new password. The page sends the token and the new password back to the server." },
+    { title: "The server checks the token", show: ["check"], where: ["api/reset.py:81"],
+      text: "The server hashes the token it received and looks for that hash. The token must exist, must not be expired and must not have been used.\n\nIf any check fails, the answer is the same generic error, and nothing changes.",
+      code: "row = tokens.find(hash(token))\nif not row or row.used or row.expires < now():\n    raise InvalidToken()" },
+    { title: "The password changes, the token dies", show: ["update"], focus: ["update", "users", "tokens"], where: ["api/reset.py:95"],
+      text: "The server saves the hash of the new password in **Users** and marks the token as used, in one transaction. The same link cannot change the password twice." }
+  ],
+  notes: [
+    { title: "Where things live", items: ["`api/reset.py`: both endpoints and the token rules", "`web/reset.html`, `web/confirm.html`: the two pages", "table `reset_tokens`: hash, user, expiry, used flag"] },
+    { title: "Gotchas", items: ["The response never says whether the email exists.", "Tokens are compared by hash, never stored in clear.", "Marking the token used and changing the password happen in one transaction."] }
+  ]
+};
+</script>
+
+<script>
+(function () {
+  "use strict";
+  const D = window.EXPLAINER, G = { nodeW: 172, nodeH: 66, colGap: 128, laneH: 132, pad: 20 };
+  const $ = id => document.getElementById(id), SVG = "http://www.w3.org/2000/svg";
+  const errors = [], lanes = D.lanes || [], nodes = D.nodes || [], edges = D.edges || [], steps = D.steps || [];
+  G.labelW = lanes.length ? 124 : 0;
+  const byId = new Map(), els = new Map();
+  let current = 0, overview = false, timer = null;
+  const L = Object.assign({ back: "← Back", next: "Next →", play: "▶ Play", pause: "❚❚ Pause", all: "Whole picture", step: "Step {n} of {total}",
+    keys: "Keys: ← → to move, Home and End to jump, Space to play.", problems: "This page has problems in its data:" }, D.labels || {});
+  document.documentElement.lang = D.lang || "en";
+  $("prev").textContent = L.back; $("next").textContent = L.next; $("all").textContent = L.all; $("keys").textContent = L.keys;
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const rich = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+
+  // ---- validation -------------------------------------------------------------------------
+  nodes.forEach((n, i) => {
+    if (!n.id || byId.has(n.id)) errors.push(`node ${i}: missing or repeated id "${n.id}"`);
+    n.lane = n.lane ?? 0; n.col = n.col ?? i;
+    if (lanes.length && n.lane >= lanes.length) errors.push(`node "${n.id}": lane ${n.lane} does not exist`);
+    byId.set(n.id, { type: "node", item: n });
+  });
+  const cells = new Map();
+  nodes.forEach(n => { const key = n.lane + ":" + n.col; if (cells.has(key)) errors.push(`nodes "${cells.get(key)}" and "${n.id}" share lane ${n.lane}, col ${n.col}`); cells.set(key, n.id); });
+  edges.forEach((e, i) => {
+    if (!e.id || byId.has(e.id)) errors.push(`edge ${i}: missing or repeated id "${e.id}"`);
+    for (const end of [e.from, e.to]) if (!byId.has(end) || byId.get(end).type !== "node") errors.push(`edge "${e.id}": unknown node "${end}"`);
+    byId.set(e.id, { type: "edge", item: e });
+  });
+  const shownEver = new Set();
+  steps.forEach((s, i) => {
+    if (!s.title || !s.text) errors.push(`step ${i + 1}: needs a title and a text`);
+    if (!Array.isArray(s.show)) { errors.push(`step ${i + 1}: "show" must be a list of ids`); s.show = []; }
+    for (const id of [...s.show, ...(s.focus || [])]) if (!byId.has(id)) errors.push(`step ${i + 1}: unknown id "${id}"`);
+    s.show.forEach(id => { shownEver.add(id); const e = byId.get(id); if (e && e.type === "edge") { shownEver.add(e.item.from); shownEver.add(e.item.to); } });
+  });
+  if (!steps.length) errors.push("no steps");
+  byId.forEach((v, id) => { if (!shownEver.has(id)) errors.push(`"${id}" is never shown by any step`); });
+
+  // ---- layout -----------------------------------------------------------------------------
+  const box = n => {
+    const x = G.labelW + G.pad + n.col * (G.nodeW + G.colGap), y = n.lane * G.laneH + (G.laneH - G.nodeH) / 2;
+    return { x, y, cx: x + G.nodeW / 2, cy: y + G.nodeH / 2 };
+  };
+  const maxCol = Math.max(0, ...nodes.map(n => n.col)), laneCount = Math.max(lanes.length, 1 + Math.max(0, ...nodes.map(n => n.lane)));
+  const stage = $("stage"), svg = $("edges");
+  const W = G.labelW + G.pad * 2 + (maxCol + 1) * G.nodeW + maxCol * G.colGap, H = laneCount * G.laneH;
+  stage.style.width = W + "px"; stage.style.height = H + "px";
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  let scale = 1;
+  if (W > 1000) document.querySelector("main").classList.add("stacked"); // a wide diagram gets the full width
+  function fit() { // shrink the diagram to the space it has instead of cutting it off
+    scale = Math.max(.6, Math.min(1, ($("frame").clientWidth - 26) / W));
+    stage.style.transform = `scale(${scale})`; $("fit").style.width = W * scale + "px"; $("fit").style.height = H * scale + "px";
+  }
+  fit(); addEventListener("resize", fit);
+
+  lanes.forEach((name, i) => {
+    const lane = document.createElement("div"); lane.className = "lane";
+    lane.style.top = i * G.laneH + 4 + "px"; lane.style.height = G.laneH - 8 + "px";
+    const tag = document.createElement("span"); tag.textContent = name; lane.appendChild(tag); stage.insertBefore(lane, svg);
+  });
+
+  const clip = (a, b) => { // the point where the line from box a toward point b leaves box a
+    const dx = b.cx - a.cx, dy = b.cy - a.cy, hw = G.nodeW / 2 + 5, hh = G.nodeH / 2 + 5;
+    const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+    return { x: a.cx + dx * t, y: a.cy + dy * t };
+  };
+  const pairCount = new Map();
+  edges.forEach(e => { const k = [e.from, e.to].sort().join("|"); pairCount.set(k, (pairCount.get(k) || 0) + 1); });
+  const pairSeen = new Map();
+
+  edges.forEach(e => {
+    if (!byId.has(e.from) || !byId.has(e.to)) return;
+    const a = box(byId.get(e.from).item), b = box(byId.get(e.to).item);
+    let d, mid;
+    if (e.from === e.to) {
+      const top = a.y - 4; d = `M ${a.cx - 26} ${top} C ${a.cx - 70} ${top - 58}, ${a.cx + 70} ${top - 58}, ${a.cx + 26} ${top}`;
+      mid = { x: a.cx, y: top - 46 };
+    } else {
+      const k = [e.from, e.to].sort().join("|"), nth = pairSeen.get(k) || 0; pairSeen.set(k, nth + 1);
+      const p0 = clip(a, b), p1 = clip(b, a), len = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
+      const nx = -(p1.y - p0.y) / len, ny = (p1.x - p0.x) / len;
+      // Arrows between the same two nodes take turns on each side of the straight line: +26, -26, +52, ...
+      const side = (nth % 2 ? -1 : 1) * (1 + Math.floor(nth / 2)) * (e.from < e.to ? 1 : -1);
+      const auto = pairCount.get(k) > 1 ? 26 * side : 0;
+      const bend = (e.bend ?? auto) * 2;
+      const c = { x: (p0.x + p1.x) / 2 + nx * bend, y: (p0.y + p1.y) / 2 + ny * bend };
+      d = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${c.x.toFixed(1)} ${c.y.toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+      mid = { x: .25 * p0.x + .5 * c.x + .25 * p1.x, y: .25 * p0.y + .5 * c.y + .25 * p1.y };
+    }
+    const path = document.createElementNS(SVG, "path"); path.setAttribute("d", d); path.setAttribute("class", "edge"); svg.appendChild(path);
+    const parts = [path];
+    if (e.label) {
+      const label = document.createElement("div"); label.className = "edge-label"; label.textContent = e.label;
+      label.style.left = mid.x + "px"; label.style.top = mid.y + "px"; stage.appendChild(label); parts.push(label);
+    }
+    els.set(e.id, { parts, path, d });
+  });
+
+  nodes.forEach(n => {
+    const b = box(n), el = document.createElement("div");
+    el.className = "node" + (n.kind ? " " + n.kind : ""); el.dataset.id = n.id;
+    Object.assign(el.style, { left: b.x + "px", top: b.y + "px", width: G.nodeW + "px", height: G.nodeH + "px" });
+    el.appendChild(document.createTextNode(n.label || n.id));
+    if (n.sub) { const sub = document.createElement("small"); sub.textContent = n.sub; el.appendChild(sub); }
+    stage.appendChild(el); els.set(n.id, { parts: [el] });
+  });
+
+  // ---- header, notes ----------------------------------------------------------------------
+  document.title = D.title || "How it works"; $("title").textContent = D.title || "";
+  $("summary").innerHTML = rich(D.summary || "");
+  if (D.example) { $("example").hidden = false; $("example").innerHTML = rich(D.example); }
+  (D.notes || []).forEach(note => {
+    const card = document.createElement("div"); card.className = "card";
+    card.innerHTML = `<h3>${esc(note.title)}</h3><ul>${(note.items || []).map(i => `<li>${rich(i)}</li>`).join("")}</ul>`;
+    $("notes").appendChild(card);
+  });
+  if (errors.length) { $("errors").hidden = false; $("errors").textContent = L.problems + "\n" + errors.map(e => "- " + e).join("\n"); errors.forEach(e => console.error("explainer: " + e)); }
+
+  // ---- steps ------------------------------------------------------------------------------
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const visibleAt = k => {
+    const seen = new Set();
+    for (let i = 0; i <= k; i++) for (const id of steps[i].show) {
+      seen.add(id); const e = byId.get(id); if (e && e.type === "edge") { seen.add(e.item.from); seen.add(e.item.to); }
+    }
+    return seen;
+  };
+  function draw() {
+    const step = steps[current] || { show: [] };
+    const seen = overview ? new Set(byId.keys()) : visibleAt(current);
+    const focus = overview ? new Set() : new Set(step.focus || step.show);
+    if (!overview) for (const id of [...focus]) { const e = byId.get(id); if (e && e.type === "edge" && !step.focus) { focus.add(e.item.from); focus.add(e.item.to); } }
+    svg.querySelectorAll(".dot").forEach(dot => dot.remove());
+    els.forEach((el, id) => {
+      for (const part of el.parts) {
+        part.classList.toggle("hidden", !seen.has(id));
+        part.classList.toggle("focus", focus.has(id));
+        part.classList.toggle("seen", !overview && seen.has(id) && !focus.has(id));
+      }
+      if (el.path && focus.has(id) && !reducedMotion) {
+        const dot = document.createElementNS(SVG, "circle"); dot.setAttribute("r", 5); dot.setAttribute("class", "dot");
+        const move = document.createElementNS(SVG, "animateMotion");
+        move.setAttribute("dur", "1.8s"); move.setAttribute("repeatCount", "indefinite"); move.setAttribute("path", el.d);
+        dot.appendChild(move); svg.appendChild(dot);
+      }
+    });
+    stage.classList.toggle("overview", overview);
+    if (overview) {
+      $("count").textContent = L.all; $("step-title").textContent = D.title || "";
+      $("step-body").innerHTML = `<p>${rich(D.summary || "")}</p><ol class="steps-list">${steps.map(s => `<li>${esc(s.title)}</li>`).join("")}</ol>`;
+      $("step-body").querySelectorAll("li").forEach((li, i) => li.addEventListener("click", () => go(i)));
+    } else {
+      $("count").textContent = L.step.replace("{n}", current + 1).replace("{total}", steps.length); $("step-title").textContent = step.title || "";
+      let html = String(step.text || "").split(/\n\s*\n/).map(p => `<p>${rich(p)}</p>`).join("");
+      if (step.code) html += `<pre>${esc(step.code)}</pre>`;
+      if (step.where && step.where.length) html += `<ul class="where">${step.where.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
+      $("step-body").innerHTML = html;
+    }
+    $("prev").disabled = overview || current === 0; $("next").disabled = overview || current >= steps.length - 1;
+    $("all").setAttribute("aria-pressed", overview); $("play").setAttribute("aria-pressed", timer !== null);
+    $("play").textContent = timer !== null ? L.pause : L.play;
+    $("dots").querySelectorAll("button").forEach((dot, i) => { dot.classList.toggle("now", !overview && i === current); dot.classList.toggle("done", overview || i < current); });
+    if (!overview) history.replaceState(null, "", "#step=" + (current + 1));
+    const first = [...focus].map(id => els.get(id)).find(el => el && !el.path);
+    if (first && first.parts[0].scrollIntoView) first.parts[0].scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+  }
+  function stop() { if (timer !== null) { clearTimeout(timer); timer = null; } }
+  function go(n, keepPlaying) {
+    if (!keepPlaying) stop();
+    overview = false; current = Math.max(0, Math.min(steps.length - 1, n)); draw();
+  }
+  function schedule() {
+    const wait = 2600 + 42 * String(steps[current].text || "").length;
+    timer = setTimeout(() => { if (current >= steps.length - 1) { stop(); draw(); } else { go(current + 1, true); schedule(); } }, wait);
+  }
+  function play() { if (timer !== null) { stop(); draw(); return; } if (overview || current >= steps.length - 1) go(0); schedule(); draw(); }
+
+  steps.forEach((s, i) => { const dot = document.createElement("button"); dot.title = `${i + 1}. ${s.title}`; dot.setAttribute("aria-label", dot.title); dot.addEventListener("click", () => go(i)); $("dots").appendChild(dot); });
+  $("prev").addEventListener("click", () => go(current - 1)); $("next").addEventListener("click", () => go(current + 1));
+  $("play").addEventListener("click", play);
+  $("all").addEventListener("click", () => { stop(); overview = !overview; draw(); });
+  document.addEventListener("keydown", event => {
+    if (event.target.closest("input, textarea, select, [contenteditable]") || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === " " && event.target.closest("button")) return; // a focused button handles Space itself
+    const keys = { ArrowRight: () => go(current + 1), ArrowLeft: () => go(current - 1), Home: () => go(0), End: () => go(steps.length - 1), " ": play };
+    if (keys[event.key]) { event.preventDefault(); keys[event.key](); }
+  });
+
+  const wanted = /step=(\d+)/.exec(location.hash);
+  window.__explainer = { steps: steps.length, errors, go, get current() { return current; }, get overview() { return overview; }, get scale() { return scale; } };
+  if (steps.length) go(wanted ? Number(wanted[1]) - 1 : 0);
+})();
+</script>
+</body>
+</html>

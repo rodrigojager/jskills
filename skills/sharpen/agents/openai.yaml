@@ -1,0 +1,5 @@
+interface:
+  display_name: "Sharpen"
+  short_description: "Deepen a task or skill without rewriting it"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "jmode"
+  short_description: "Work in the jmode operating style"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Break It"
+  short_description: "Adversaries prove what breaks"
+policy:
+  allow_implicit_invocation: false

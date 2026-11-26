@@ -1,0 +1,5 @@
+interface:
+  display_name: "Formal Verification"
+  short_description: "Verify a critical property and keep it true"
+policy:
+  allow_implicit_invocation: false
