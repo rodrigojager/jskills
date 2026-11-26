@@ -25,32 +25,35 @@ For example, if an interview settles what counts as a *scheduled post*, the glos
 
 ## Included tools and skills
 
+For what each skill does in plain words, where it comes from, what was changed and why, and how this collection compares with Matt Pocock's skills and pstack, read [the skills, one by one](skills/README.md).
+
 | Name | What it does |
 | --- | --- |
 | [jproject](tools/jproject/README.md) | Creates and checks a workspace with separate locations for product source, plans, and execution data. |
 | [jtasks](tools/jtasks/README.md) | Runs and monitors dependent tasks, agent attempts, and verification steps. Includes an Orca integration. |
 | [existing-solutions-scout](skills/existing-solutions-scout/SKILL.md) | Searches registries and communities for existing solutions before you build. |
 | [grill-with-docs](skills/grill-with-docs/SKILL.md) | Challenges design assumptions and records the terms and decisions you confirm. |
-| [audit-other-agent](skills/audit-other-agent/SKILL.md) | Runs user-led rounds where agents challenge each other's ideas, review existing work, and explain tradeoffs so you can decide. |
+| [council](skills/council/SKILL.md) | Convenes two or more agents, of any provider or model, to work a question out in rounds you lead. Each answers alone first, then they challenge each other with facts and read your comment before every round, and they explain the tradeoffs so you can decide. |
 | [decision-brief](skills/decision-brief/SKILL.md) | Presents decisions as concrete questions with options, consequences, a recommendation, and previews where useful. |
 | [to-plan](skills/to-plan/SKILL.md) | Turns a discussion into a written, verifiable plan. |
 | [plan-to-html](skills/plan-to-html/README.md) | Converts Markdown plans to interactive, offline HTML. |
 | [to-jtasks](tools/jtasks/skills/source/to-jtasks/SKILL.md) | Turns an approved plan into task definitions for jtasks. |
 | [estimate-jtasks](tools/jtasks/skills/source/estimate-jtasks/SKILL.md) | Fills in missing task durations while retaining estimates already in the plan. |
 | [fix-tool](skills/fix-tool/SKILL.md) | Diagnoses and fixes a tool in your repository or fork, then verifies the installed fix. |
+| [safe-cleanup](skills/safe-cleanup/SKILL.md) | Deletes only what was checked item by item and approved as an exact list, and sends it to the system trash on Windows, macOS and Linux. |
 | [ship-release](skills/ship-release/SKILL.md) | Guides release checks, packaging, publishing, and installation within the scope you approve. |
 
 ## Install the skills
 
-Clone this repository and run the installer from the checkout with Python 3.10 or later. Choose the command for your agent.
+Download the JSkills ZIP for Windows x64 or Linux x64 from the [Package JSkills workflow](.github/workflows/jskills-package.yml), then extract it. Put the extracted directory on PATH or invoke the installer by its full path. Choose the command for your agent.
 
 ```sh
-python scripts/install_skills.py codex
-python scripts/install_skills.py claude
-python scripts/install_skills.py opencode
+jskills install codex
+jskills install claude
+jskills install opencode
 ```
 
-The installer selects the jtasks instructions for that agent. Use `--dry-run` to inspect the paths and `--destination PATH` for a project-specific or isolated skills directory. It checks for conflicting entries before copying. Start a new agent session to load the skills.
+The installer selects the jtasks instructions for that agent. Use `--dry-run` to inspect the paths and `--destination PATH` for a project-specific or isolated skills directory. It checks for conflicting entries before copying. Use `--bin-dir PATH` to copy the corresponding executables from the extracted bundle, or run them from the bundle. Add the chosen binary directory to PATH for agents to find the commands. The installer, jproject, jtasks, jjuicer, and jdeslop run without Python, Node.js, or Cargo. Start a new agent session to load the skills. To build the installer from a source checkout, run `cargo install --locked --path installer`.
 
 For the HTML renderer, run `python scripts/setup.py --skip-mermaid` from the installed `plan-to-html` directory. It installs pinned Python dependencies inside that skill. See the [renderer documentation](skills/plan-to-html/README.md) for examples and optional packages. The scout script uses Python and needs network access to search its public sources.
 
@@ -63,16 +66,44 @@ Both tools bring together curated checks from several sources and put them into 
 | [jdeslop](skills/jdeslop/SKILL.md) | After the visual direction is set, audit an existing interface for recurring AI tells in layout, styling, behavior, and copy. The deduplicated checks record evidence by surface. Use the review panel to compare fixes individually or cumulatively and queue approved source edits one at a time. See the [checks and their sources](skills/jdeslop/references/sources.md). |
 | [jjuicer](skills/juice-it-up/README.md) | Polish an interface through feedback, animated microinteractions, or optional seasonal touches. Use a full pass or focus on motion or seasonal opportunities. In the Lab, compare variants against the original and audition customizable effects on elements before approving individual revisions or a batch. The agent skill is invoked as `juice-it-up`. See the [source credits](skills/juice-it-up/NOTICE.md). |
 
-The standard installation leaves both tools out. Use `--optional` to install only the tools you select, even if the standard skills are already installed. Replace `codex` with `claude` or `opencode` as needed.
+The standard installation leaves both tools and the jmode pack out. Use `--optional` to install only what you select, even if the standard skills are already installed. Replace `codex` with `claude` or `opencode` as needed.
 
 ```sh
-python scripts/install_skills.py codex --optional jdeslop
-python scripts/install_skills.py codex --optional jjuicer
+jskills install codex --optional jdeslop
+jskills install codex --optional jjuicer
 # Or install both in one command
-python scripts/install_skills.py codex --optional jdeslop jjuicer
+jskills install codex --optional jdeslop jjuicer
 ```
 
-The installer copies the selected skill files. For `jdeslop`, build and install the CLI with Rust and Cargo by running `cargo install --locked --path cli` from the installed `jdeslop` directory. Its audit and review engines need Python 3.10 or later. See the [CLI and review workflow](skills/jdeslop/references/coverage.md#combined-cli-run). For jjuicer, use Node.js 18 or later and run `node scripts/jiu.mjs --help` from the installed `juice-it-up` directory.
+The optional installer copies the curated skill files. The bundle also supplies the matching native CLIs and embeds their browser interfaces. To build from source, run `cargo install --locked --path skills/jdeslop/cli` or `cargo install --locked --path skills/juice-it-up/cli` from the checkout. Building jdeslop or jtasks from source requires the platform compiler for bundled SQLite.
+
+### The jmode pack
+
+When several agents work on a project unattended, the work can drift from what the project is meant to be. `jmode` is an optional pack that keeps it on course. It adds an operating mode (principles and playbooks adapted from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack)), and a flow built on the project's ADRs:
+
+1. The ADRs hold the project's important decisions as they stand today: few, each one a real choice that later work must respect and that would be expensive to undo. When the intent changes, the ADR is rewritten in place, and the option that is not wanted goes to its `Decided against` list with the reason. No ADR tells its own history. A feature is recorded in the README, and the changelog tells what changed at each delivery and why.
+2. A plan is compared with the ADRs before it runs. A conflict the plan does not explain goes to the user as a question: a real change of intent, or a planning mistake? The plan also settles, before the run, every decision that would stop an agent halfway. The ADRs are brought up to date before any work starts.
+3. A delivery is reviewed before it is approved for merge, on separate axes: intent (the ADRs), spec (the plan), standards (naming, organization, reuse) and blast radius (what it could break outside the diff, proven by running code). The review fixes what has one right answer, such as a misleading name, instead of blocking on it.
+4. After approval, a changelog entry says what changed and why, the important decisions are recorded, and a resume note says where the work stands and what comes next.
+
+In an automatic run (a jtasks run, a goal run) agents go as far as the work allows and decide in the user's name, recording each decision. In assisted work they ask what truly depends on the user. Questions are asked while planning, never inside a run.
+
+| Need | Skills |
+| --- | --- |
+| The mode itself | [jmode](skills/jmode/SKILL.md): the principles, the playbooks and the routing to every skill below |
+| Keep the intent | [adr-update](skills/adr-update/SKILL.md), [pre-merge-review](skills/pre-merge-review/SKILL.md), [blast-radius](skills/blast-radius/SKILL.md), [code-standards](skills/code-standards/SKILL.md), [register-changelog](skills/register-changelog/SKILL.md), [resume-note](skills/resume-note/SKILL.md) |
+| Decide and design | [architect-it](skills/architect-it/SKILL.md) (optional: the shape of each slice, for `to-jtasks`), [arena](skills/arena/SKILL.md), [prototype](skills/prototype/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) |
+| Understand | [how](skills/how/SKILL.md) (a step-by-step visual page), [why](skills/why/SKILL.md), [teach](skills/teach/SKILL.md), [bro](skills/bro/SKILL.md), [research](skills/research/SKILL.md) |
+| Challenge | [break-it](skills/break-it/SKILL.md), [strict-code-audit](skills/strict-code-audit/SKILL.md) |
+| Fix and measure | [bugfix](skills/bugfix/SKILL.md), [benchmark-checklist](skills/benchmark-checklist/SKILL.md) |
+| Improve in a loop | [improve-by-metric](skills/improve-by-metric/SKILL.md) (until a number reaches its target; hillclimbing), [improve-by-reference](skills/improve-by-reference/SKILL.md) (until the work beats a real reference in a blind comparison; the Gauntlet Loop), [improve-by-critics](skills/improve-by-critics/SKILL.md) (until critical reviewers find nothing more; superbuild). They share [stop rules](skills/improve-by-metric/references/stop-rules.md) agreed before the loop starts: optional limits on rounds, time and cost, and an optional plateau rule. |
+| Learn from the work | [learn-from-session](skills/learn-from-session/SKILL.md), [correct](skills/correct/SKILL.md), [sharpen](skills/sharpen/SKILL.md), [formal-verification](skills/formal-verification/SKILL.md) |
+
+```sh
+jskills install codex --optional jmode
+```
+
+The standard skills use the pack when it is installed: `to-plan` lists and lints the ADRs through `adr-update`, `to-jtasks` hands each task its slice of the architecture when `architect-it` wrote one and asks which delivery review the run ends with (none, standard, or rigorous with `strict-code-audit`), and `ship-release` runs `pre-merge-review` before merging. Skills, tools, plans and ADRs are written in English, because agents read them many times. What only the person reads (replies, explanations, the resume note, a plan rendered to HTML) follows the language of the conversation. `arena` and `break-it` may create git worktrees, each one registered by a helper so that none is left behind. The helpers of `adr-update` and `how` need Python 3.10 or later, and the page check of `how` also needs Playwright. See the [sources and credits](skills/jmode/NOTICE.md).
 
 ## Install the CLIs
 
@@ -107,7 +138,7 @@ For an existing local Orca plugin, set **Trusted update repository** to `rodrigo
 
 ## Source versions
 
-This collection includes jproject 0.1.3 and the native Rust jtasks v2. jtasks 2.0.2 includes the observer retry and launcher argument fixes and moves official release distribution to jskills.
+This collection includes jproject 0.1.4 and the native Rust jtasks v2. jproject 0.1.4 creates `product/CHANGELOG.md` and `product/CODING-STANDARDS.md` and allows them at the product root. jtasks 2.0.2 includes the observer retry and launcher argument fixes and moves official release distribution to jskills.
 
 ## Licenses
 

@@ -1,7 +1,11 @@
 MIT License
 
 Copyright (c) 2026 Rodrigo Jäger
-Copyright (c) 2026 Matt Pocock (grilling, grill-with-docs, domain-modeling, to-tickets: original versions)
+Copyright (c) 2026 Matt Pocock (grilling, grill-with-docs, domain-modeling, to-tickets, codebase-design,
+  improve-codebase-architecture, code-review, prototype, diagnosing-bugs, retro, research: original versions)
+Copyright (c) 2026 Lauren Tan (pstack: the principles, playbooks and skills adapted in the jmode pack; see
+  jmode/NOTICE.md)
+Copyright (c) 2026 Cursor (thermos: the review rubrics of the strict-code-audit skill)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
