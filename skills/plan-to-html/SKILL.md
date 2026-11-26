@@ -9,12 +9,21 @@ Create a beautiful, usable reading experience from an existing plan. Markdown re
 
 ## Editorial rules
 
-- Preserve the plan's original title and section headings. Do not rename the document to make it sound appealing.
+- Preserve the plan's original title and section headings. Do not rename the document to make it sound appealing. A faithful translation into the user's language (see Language) is the one allowed change.
 - Never add slogans, taglines, promotional introductions, aspirational claims, rhetorical hooks, or generic praise. This includes copy such as "A new way to explore plans", "From context to detail", and "An experience designed for you". The prohibition applies to the HTML, diagrams, image captions, mockups, and other generated assets.
 - Do not add a hero subtitle, welcome paragraph, teaser, or restatement of the introduction. The page starts with the source title and reading controls; the explanation stays in its source section.
 - Added text must serve a specific reading need: identify a diagram, explain a relationship, name an axis, clarify a unit, describe an image, or operate a control. Keep it concise, concrete, and grounded in the source. Omit text that only decorates the page or says how good the interface is.
 - Visual titles should name their subject directly, such as "Conversion flow", "Dependencies", or "Duration by stage". Prefer the source section title when it already identifies the subject. Use short factual sentences for explanations; visual polish comes from layout and interaction.
 - Preserve the user's source prose even when its style differs. These rules govern text added by this skill; rewriting the plan requires a separate user instruction.
+
+## Language
+
+The Markdown plan is what agents read, and it stays as it was written, usually in English. The HTML is read only by the person, so it is in the language the user converses in.
+
+- Set the reader's own interface with `--lang` (`pt` or `en`).
+- When the plan is in another language than the user's, render a translation. Write a translated copy of each source file into `source-<lang>/` inside the output folder, with the same file names, and run `scan` and `build` on that copy. Translate titles, headings and prose faithfully, and add nothing. Keep every ID (`UC03`, `ADR-0004`, `A1`), file path, command, code block, link target and table structure exactly as in the source, so that the person and the agents can refer to the same items. Say on the page, in one line, that it is a translation and that the Markdown plan is the source of truth.
+- The translated copy is regenerable. Never edit the source plan to translate it, and never hand the translation to `to-jtasks`.
+- When the plan is already in the user's language, render it directly.
 
 ## Where files go
 

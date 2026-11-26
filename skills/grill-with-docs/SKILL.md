@@ -20,7 +20,7 @@ description: Stress-test a software design through a decision interview and reco
 ## Record decisions as they settle
 
 - Check any glossary map before editing. Update the glossary for the affected context with the agreed term and a short definition. If it has no format, use the [glossary template](references/GLOSSARY-FORMAT.md). Include a disambiguation only if it prevents a real mix-up.
-- Create an ADR when a confirmed choice has meaningful reversal cost and a future maintainer would need to know the trade-off. Use the project's numbering and format. If it has no format, use the [ADR template](references/ADR-FORMAT.md). Link the previous record if the new choice supersedes it.
+- Record an ADR only for a confirmed choice that later work must respect: it was a real choice between viable ways, a later plan could reasonably do the opposite without knowing it, and undoing it would be expensive (an architecture, a technology or dependency the code is built around, a method, a boundary). A feature alone belongs in the README, not in an ADR. Use the project's numbering and format. If it has no format, use the [ADR template](references/ADR-FORMAT.md), or the `adr-update` skill when it is installed. When the confirmed choice changes the intent of a subject an ADR already covers, rewrite that ADR in place: the option that is not wanted goes to its `Decided against` list with the reason, and nothing in the text says it was once the decision.
 - Preserve existing documentation and treat drafts or options as unresolved. Create files only when there is a confirmed entry to add.
 
 ## Hand off

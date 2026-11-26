@@ -1,6 +1,6 @@
 ---
 name: to-plan
-description: Turn the current conversation, and any documents or existing plan the user points to, into a written plan outside the product repository (in a jproject container, `_work/30-plan/`); a parent PLAN.md (problem, solution, use cases, interface and references, decisions, how to demonstrate, out of scope, context for executors, what needs a person, open points with suggestions) with child Markdown files for details, and ADRs for the decisions worth keeping. Synthesize the discussion; ask which unresolved backlog items and ideas to include before a new plan. Use when the user asks for a plan or a spec after discussing the work, or asks to refine an existing plan for this repository.
+description: Turn the current conversation, and any documents or existing plan the user points to, into a written plan outside the product repository (in a jproject container, `_work/30-plan/`); a parent PLAN.md (problem, solution, use cases, interface and references, decisions, how to demonstrate, out of scope, context for executors, what needs a person, open points with suggestions) with child Markdown files for details, and ADRs for its decisions, checked against the existing ADRs and brought up to date before the plan runs. Synthesize the discussion; ask which unresolved backlog items and ideas to include before a new plan. Use when the user asks for a plan or a spec after discussing the work, or asks to refine an existing plan for this repository.
 ---
 
 # To Plan
@@ -36,11 +36,12 @@ Any mix of:
 
 1. Explore the repository to understand the current state of the code, if you have not already. Use the names the
    code and the conversation already use, and follow the conventions the repository documents (README, AGENTS.md,
-   CLAUDE.md, contributing guides), if any. Read the ADRs that touch the area you are changing: the ADR drafts
-   in `_work/10-docs/adr/` (or wherever the user keeps them outside a container), and the repository's own ADR folder
-   if it keeps one. A plan that contradicts an ADR says
-   so in Decisions, naming it, and never overrides it silently. Look facts up yourself: anything you can find in the
-   code is never an open point.
+   CLAUDE.md, contributing guides), if any. Read the existing ADRs: the title, the decision and what each one
+   covers for all of them (the `adr-update` skill, when installed, lists them with
+   `python <adr-update skill>/scripts/adr.py index <adr-dir>`), and in full the ones that touch the area you are
+   changing. They are in `_work/10-docs/adr/` (or wherever the user keeps them outside a container), plus the
+   repository's own ADR folder if it keeps one. Then follow "Conflicts with existing ADRs" below: a plan never
+   overrides an ADR silently. Look facts up yourself: anything you can find in the code is never an open point.
 
 2. Find where the behaviour will be tested: the highest points from which it can be exercised from outside the code
    that implements it (an end-to-end test, a CLI call, an API request, a UI driven by a browser). Prefer points that
@@ -52,12 +53,54 @@ Any mix of:
    do not reset it. Write where "Where files go" says unless the user specifies another place. Outside a container,
    never overwrite an existing plan without asking.
 
-4. Record as ADRs the confirmed decisions worth keeping (see ADRs below), one file each in `_work/10-docs/adr/`
-   (outside a container, where the user said): the ones settled in the conversation, and the ones a refinement
-   settles. Decisions in PLAN.md point to them.
+4. Ask ahead (see "Questions before the run" below): settle now every decision that would otherwise stop an agent
+   halfway through an unattended run.
 
-5. Tell the user where the plan is, list its children and the ADRs written (one line each), what needs a person, and
-   its open points. Nothing else.
+5. Bring the ADRs up to date before the plan is handed over (see ADRs below), in `_work/10-docs/adr/` (outside a
+   container, where the user said): a new ADR for each important decision settled in the conversation or by a
+   refinement, and a rewrite in place of each ADR whose intent the user changed. The ADRs must state the intended
+   result before any work runs, because the delivery is reviewed against them. Decisions in PLAN.md point to them.
+
+6. Tell the user where the plan is, list its children and the ADRs created or rewritten (one line each), what needs
+   a person, and its open points. Nothing else. Write the plan and the ADRs in English, since agents read them many
+   times, and talk to the user in the language they are writing in.
+
+## Questions before the run
+
+The work runs unattended, and a run that is ready to go gets no alignment question. Planning is the moment to ask.
+Before finishing the plan, read it as an agent that will carry out one of its tasks alone, and list every point
+where that agent would have to stop or guess:
+
+- a product choice the plan leaves open (which behaviour, which default, which wording a user sees);
+- a trade-off with a real cost (speed against simplicity, a paid service, a breaking change);
+- an acceptance rule that two people could read differently;
+- an account, a credential, a purchase or a setting only the user can provide;
+- a name, a limit or a policy the user will care about once they see it;
+- a part of the existing behaviour the plan might change without saying so.
+
+Then settle each one now. Ask the user the ones that truly depend on them, in one round, each with the options, what
+follows from each and your recommendation (the decision-brief skill when available), and wait for the answers. Write
+the rest into the plan as decided, with your recommendation as the choice and one line on why, under Decisions
+(Assumed) or Open points. Nothing is left for the run to ask.
+
+## Conflicts with existing ADRs
+
+Compare the plan's solution, decisions and out-of-scope list with every ADR. A conflict is a plan that does what an
+ADR lists under `Decided against`, that replaces what an ADR decides, or that changes a boundary an ADR sets.
+
+For each conflict:
+
+- **The plan or the conversation already says the intent changed** (the user stated that the earlier decision is
+  not wanted, and why): the change is confirmed. Go on.
+- **Otherwise, ask the user.** One question per conflict: what the ADR decides and why, what the plan does instead,
+  what follows from each answer, and your recommendation. The two answers are "the intent changed" and "it is a
+  planning mistake". Use the decision-brief skill when available. Wait for the answer, and never infer it from the
+  request for a plan.
+- **The intent changed:** rewrite the ADR in step 5, as ADRs below says.
+- **A planning mistake:** correct the plan so that it follows the ADR.
+
+In PLAN.md, a decision that came from a rewritten ADR links to it like any other (`ADR-0003`). The plan does not say
+that it replaces an earlier decision.
 
 ## Carry-over and plan reset
 
@@ -224,38 +267,73 @@ on it. PLAN.md never restates a child: it points to it from Parts, and from the 
 
 ## ADRs
 
-An ADR records one decision that outlives the plan: that it was made, and why. Record a confirmed decision as an ADR
-only when all three are true:
+An ADR records one decision that outlives the plan: what is decided, and why. Together the ADRs are the project's
+important decisions as they stand today. Plans are compared with them before they run and deliveries before they
+merge, so they are brought up to date before the work runs, and each one must read as true today. When the `adr-update` skill is installed,
+follow it: it carries this format in full, a command that lists the ADRs and a lint for them.
 
-1. **Hard to reverse**: changing your mind later has a meaningful cost.
-2. **Surprising without context**: a future reader would look at the code and wonder why it was done this way.
-3. **The result of a real trade-off**: there were genuine alternatives, and one was picked for specific reasons.
+An ADR is for a decision that later work has to respect. Record a confirmed decision as an ADR only when all three
+are true:
 
-Typical ones: the architectural shape, how parts talk to each other, a technology that carries lock-in, a boundary
-or scope decision (the explicit "no"s too), a deliberate deviation from the obvious path, a constraint not visible in
-the code, an alternative rejected for non-obvious reasons. An assumption or an open point is not an ADR: it is not
-decided yet.
+1. **It was a real decision**: there were two or more viable ways, technical or strategic, and one was chosen.
+2. **It binds later work**: a later plan or agent that did not know it could reasonably do the opposite, or propose
+   again the option that was turned down.
+3. **Undoing it is expensive**: rework across several parts of the project, a data migration, or replacing
+   something the code is built around.
+
+Typical ones: the architectural shape, how parts talk to each other, a technology or dependency the code is built
+around, the method for a class of problem, a boundary or scope decision (the explicit "no"s too), a deliberate
+deviation from the obvious path, a constraint not visible in the code.
+
+What does not get an ADR: a capability or feature (it is described in the product's README, and the plan's use cases
+already state it), a detail a reader can see in the code, a naming or layout convention (the project's standards
+file), a bug fix, an assumption or an open point (it is not decided yet). When in doubt, do not write the ADR.
+ADRs are written in English.
 
 Each ADR is its own file in `_work/10-docs/adr/`, `NNNN-<short-title>.md`, numbered after the highest number already
-there (`0001`, `0002`, ...); create the folder only when the first one is needed. The plan does not hold the ADRs: its
-Decisions link to them. One short paragraph is enough:
+there (`0001`, `0002`, ...); create the folder only when the first one is needed. One ADR per subject: a second
+decision on a subject goes into the ADR that already covers it. The plan does not hold the ADRs: its Decisions link
+to them.
 
 ```md
-# ADR-0003: <Short title of the decision>
+# ADR-0003: <Subject, and the decision in a few words>
 
-Status: proposed
+Status: accepted
+Covers: <the features, modules or paths this decision governs>
 
-<1-3 sentences: the context, what was decided, and why.>
+## Decision
+
+<What is done, in the present tense.>
+
+## Why
+
+<What it achieves and protects: the need, the constraint or the trade-off behind it.>
+
+## Decided against
+
+- **<Option>**: <why it does not serve this project.>
 ```
 
-`Status` goes from `proposed` to `accepted` when the user accepts it. Add `Considered options` or `Consequences` only
-when they say something the paragraph does not. An ADR is not rewritten when a decision changes: add a new one, and
-mark the old one `Status: superseded by ADR-NNNN`.
+`Status` is `accepted` for a decision the user confirmed, and `proposed` for one written on the user's behalf until
+they accept it; there is no other status. `Covers` lets a later plan or review find the ADRs that apply to a change.
+
+An ADR never tells its own history:
+
+- When the intent changes on a subject an ADR already covers, rewrite that ADR in place and keep its number.
+  `Decision` and `Why` state the current intent as if it had always been the decision.
+- The option that stops being wanted moves to `Decided against`, with the reason it does not serve, written as a
+  property of the option (what it costs, what it breaks, what it cannot do). What was learned goes there. Nothing
+  says the option was once chosen.
+- Never add a second ADR that cancels the first, a `superseded` status, or words such as previously, no longer,
+  replaced by, migrated from. The history of the code is in the repository's commits.
 
 ## After the plan
 
 If the work is broken into tasks next, PLAN.md and its children are their source, Context for executors becomes the
-run context every ticket shows, and each child can be the source of the tasks it describes. `to-jtasks` copies to
+run context every ticket shows, and each child can be the source of the tasks it describes. When the user wants the
+tasks to start from a designed shape, the `architect-it` skill can first write one more child,
+`PLAN-architecture.md`, with the shape of each slice; `to-jtasks` then gives each task its own slice of it. This is
+optional: a plan is sliced without it just as well. `to-jtasks` copies to
 each task exactly the sections, rows and list items it needs, so write them to stand alone: a heading per topic,
 one row per slice in a table whose first cell is the slice's ID, numbered use cases, and acceptance cases as list
 items that start with their ID in bold. The items of Needs a person that an

@@ -30,23 +30,29 @@ in order, and report each one.
 3. **Version**: bump it everywhere the project keeps it, with the project's own script if it has one. A plugin
    whose marketplace compares versions needs the bump or users never see the update.
 4. **Docs**: README and help text updated for the change, in every language the project has (same sections, same
-   facts). Install instructions still correct.
+   facts). Install instructions still correct. New capabilities are described in the README, and the changelog has
+   an entry for the delivery saying what changed and why (the `register-changelog` skill, when installed).
+5. **Delivery review**: when the `pre-merge-review` skill is installed and the delivery has not been through it,
+   run it before merging, unless the run's plan chose no review or the user said to ship without one: it checks the change against the project's
+   ADRs, the plan, the standards and its blast radius, and fixes what has one right answer. A `block` verdict stops
+   the release until the user decides. After approval it writes the changelog entry, brings the ADRs up to date and
+   writes the resume note.
 
 ## Shipping
 
-5. Commit (project's message style, English, with the attribution lines the session requires). Merge to `main`
+6. Commit (project's message style, English, with the attribution lines the session requires). Merge to `main`
    directly unless the project says otherwise; delete merged branches the user created for this work.
-6. Push **every repository the change touched** (a tool and its plugin, a library and its consumer). List them
+7. Push **every repository the change touched** (a tool and its plugin, a library and its consumer). List them
    first, then confirm each one is in sync (`git status -sb` shows no ahead/behind).
-7. Tag with the project's tag format and push the tag. Publish the GitHub release when the project uses releases
+8. Tag with the project's tag format and push the tag. Publish the GitHub release when the project uses releases
    (`gh release create`), with short notes of what changed.
-8. Install locally so the new build is what runs: the project's install command, then check in a **new terminal**
+9. Install locally so the new build is what runs: the project's install command, then check in a **new terminal**
    that the command on PATH reports the new version. Do not install over a version a running process still uses:
    say so and ask.
-9. Deploy to the user's server only when the user asked for it, with the deployment notes the user keeps for you.
-   Verify the deployed version or health endpoint afterwards.
+10. Deploy to the user's server only when the user asked for it, with the deployment notes the user keeps for you.
+    Verify the deployed version or health endpoint afterwards.
 
 ## Report
 
-One line per step: `tests: 263/265 (2 pre-existing)`, `pushed: repo-a, repo-b`, `tag: v1.4.2`, `release: published`,
+One line per step: `tests: 263/265 (2 pre-existing)`, `review: ready to approve`, `pushed: repo-a, repo-b`, `tag: v1.4.2`, `release: published`,
 `installed: v1.4.2 on PATH`, `deploy: skipped (not asked)`. Anything skipped or failed, with the reason.
