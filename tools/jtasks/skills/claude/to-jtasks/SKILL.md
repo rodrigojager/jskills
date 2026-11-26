@@ -9,6 +9,8 @@ The input is always a plan written by `to-plan`: its `PLAN.md` with the fixed se
 
 Slice the requested work into useful deliverables and dependencies first. Preserve original requirements and IDs, concrete acceptance outcomes, named dependency artifacts and scope limits in task context. Use explicit file or named reservations for concurrent work. Do not generate a heavy check for every small edit by habit.
 
+**An architecture child is used when it exists, and never required.** A plan may have a child `PLAN-architecture.md` (written by the optional `architect-it` skill) with the shape of each slice. When it is there, map each of its slices to a task with what the helper already offers, and nothing new in the intent: give the task its own section through a read entry or a text pointer (`{"file": "PLAN-architecture.md", "section": "A1: <title>"}`), give every task the child's Shared shape section as one shared read file, and take each task's reservations from the files its slice names. Do not retype the shape in the spec. When it is not there, slice from the plan as it is.
+
 **Nothing in a run waits for a person.** Tasks run unattended, and a worker cannot receive an answer during the run. So:
 
 - Never write a task, limit or acceptance line that asks the user, waits for a confirmation or an approval, or needs someone at the screen. A decision a task would need is decided in its context with the best answer for the user (the plan's recommendation, written as decided); an installation, a replacement or another action the plan needs is authorized there.
@@ -16,12 +18,13 @@ Slice the requested work into useful deliverables and dependencies first. Preser
 - What truly needs the person (a credential they hold, a purchase, a physical device) is ready before the run starts; it is not a task.
 - The user reviews the finished work afterwards, in a pair-programming session or by asking for another run with what did and did not work.
 
-For **each future plan**, explicitly ask the user both decisions, even when a previous queue used a particular policy:
+For **each future plan**, explicitly ask the user these decisions, even when a previous queue used a particular policy:
 
 1. **Completion:** judgment with a designated summary alone, or judgment plus required checks? Explain which outcomes need a check. The current schema encodes `completion: "judgment"` in both cases; required operation results enforce the additional checks. Do not invent `completion: "checks"`.
 2. **Operation placement:** `task`, `group`, `final`, `none`, or `mixed`? Explain the selected builds/tests/containers/packaging and cost, and recommend a proportional schedule. `none` is appropriate only when no operations, including prerequisites, are needed. Preserve necessary compile/environment/setup prerequisites before their consumers; use a non-`none` policy with explicit prerequisite operations when needed.
+3. **Delivery review** (asked only when the `pre-merge-review` skill is installed): `none`, `standard` or `rigorous`? With `none`, the run has no review task. With `standard`, the last task of the run depends on every other task and runs `pre-merge-review` over the run's whole change: it checks it against the ADRs, the plan and the project's standards, fixes what has one right answer, writes the changelog entry, records the important decisions the run made (`jtasks decisions list`) as proposed ADRs, and writes the resume note. With `rigorous`, the same task also runs the `strict-code-audit` audit as part of that review. The review task never merges or pushes: approval stays with the user. Explain the cost of each (a review task uses several reviewers) and recommend `standard`.
 
-Do independent slicing while decisions are pending, but do not finalize their policy or execute without the answer. Record the user's choices in the common `context`. A default from this implementation queue or a prior run is never the answer for a new plan.
+Do independent slicing while decisions are pending, but do not finalize their policy or execute without the answer. Record the user's choices in the common `context`. A default from this implementation queue or a prior run is never the answer for a new plan. These are the last questions: once the intent is validated and the run is authorized, nothing more is asked.
 
 Read [references/authoring.md](references/authoring.md) for the actual schema, profiles, operation semantics and CLI sequence. [assets/judgment.json](assets/judgment.json) (no operations) and [assets/mixed.json](assets/mixed.json) (prerequisites and scheduled checks) show the composed result. Their fixture executors are deterministic local demonstrations; replace them with deliberately selected real profiles for actual work.
 
