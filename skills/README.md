@@ -130,9 +130,9 @@ Three loops, named after what decides when the work is good enough. They share s
 
 ## Which ones run on their own
 
-Some skills are picked up by the agent when the situation calls for them. Others run only when you type their name, because they are expensive or because starting them is always a deliberate act.
+Some skills are picked up by the agent when the situation calls for them. Others run only when you type their name, because they are expensive or because starting them is always a deliberate act. `architect-it` sits between the two: the agent never starts it unasked, and it can use it as soon as you ask in plain words ("write the plan and use architect-it").
 
 - **On their own:** the planning and tracking skills, `adr-update`, `register-changelog`, `pre-merge-review`, `blast-radius`, `code-standards`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`.
-- **Only by name:** `jmode`, `architect-it`, `arena`, `break-it`, `strict-code-audit`, the three `improve-by-*` loops, `how`, `why`, `teach`, `bro`, `codebase-design`, `improve-codebase-architecture`, `learn-from-session`, `sharpen`, `correct`, `formal-verification`.
+- **Only by name:** `jmode`, `arena`, `break-it`, `strict-code-audit`, the three `improve-by-*` loops, `how`, `why`, `teach`, `bro`, `codebase-design`, `improve-codebase-architecture`, `learn-from-session`, `sharpen`, `correct`, `formal-verification`.
 
 The full credits, source by source, are in [the jmode notice](jmode/NOTICE.md), and the licenses in [LICENSE](LICENSE).

@@ -1,7 +1,6 @@
 ---
 name: architect-it
-description: Design the shape of a change before any code is written (the data structures, signatures, module boundaries and files it touches), chosen between two candidate shapes. For a plan, write that shape slice by slice as the child PLAN-architecture.md, which to-jtasks then hands to each task. Optional, never a prerequisite of a jtasks run. Use for /architect-it, "architect this", "design this", and when the user wants a plan's tasks to start from a designed shape.
-disable-model-invocation: true
+description: Design the shape of a change before any code is written (the data structures, signatures, module boundaries and files it touches), chosen between two candidate shapes. For a plan, write that shape slice by slice as the child PLAN-architecture.md, which to-jtasks then hands to each task. Optional, never a prerequisite of a jtasks run. Use when the user asks for it: /architect-it, "use architect-it", "architect this", "design the shape first", or a plan whose tasks should start from a designed shape. Do not start it unasked.
 ---
 
 # Architect it

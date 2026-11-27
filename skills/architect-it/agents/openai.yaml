@@ -2,4 +2,4 @@ interface:
   display_name: "Architect It"
   short_description: "Design the shape of a change before the code"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
