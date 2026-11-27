@@ -362,3 +362,37 @@ fn supported_wrapped_protocols_are_explicit_and_mismatches_are_rejected() {
     assert!(!e.fixture.root.join("observed.json").exists());
     assert_eq!(e.read(), e.plan);
 }
+
+/// Collects the JSON path of every value schema (root, `properties` entries, `items`) lacking `type`.
+fn untyped_schema_paths(node: &Value, path: &str, out: &mut Vec<String>) {
+    let Some(object) = node.as_object() else {
+        return;
+    };
+    if !object.contains_key("type") {
+        out.push(path.to_string());
+    }
+    if let Some(properties) = object.get("properties").and_then(Value::as_object) {
+        for (name, child) in properties {
+            untyped_schema_paths(child, &format!("{path}/properties/{name}"), out);
+        }
+    }
+    if let Some(items) = object.get("items") {
+        untyped_schema_paths(items, &format!("{path}/items"), out);
+    }
+}
+
+#[test]
+fn output_schema_types_every_value_for_structured_output_providers() {
+    // Codex --output-schema sends this file to a strict structured-output API that
+    // rejects any property schema without `type` (HTTP 400 invalid_json_schema).
+    let schema: Value = serde_json::from_slice(
+        &fs::read(source().join("skills/source/estimate-jtasks/assets/output-schema.json")).unwrap(),
+    )
+    .unwrap();
+    let mut untyped = Vec::new();
+    untyped_schema_paths(&schema, "", &mut untyped);
+    assert!(
+        untyped.is_empty(),
+        "schema nodes without `type`: {untyped:?}"
+    );
+}
