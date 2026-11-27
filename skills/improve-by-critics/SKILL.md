@@ -1,7 +1,6 @@
 ---
 name: improve-by-critics
-description: Generate a specific, executable master prompt for Codex to deliver projects through rigorous continuous experiments, independent review, and quality evidence. Use when the user invokes improve-by-critics (the superbuild method) or requests an execution prompt, orchestration brief, autonomous improvement protocol, rigorous comparison, multiple reviewers/subagents, or build-evaluate-keep/revert cycles for software, games, interfaces, data, research, documents, automation, media, or another complex deliverable. Do not activate merely because the user wants good implementation; this skill writes the prompt governing the work rather than executing the project, unless the user explicitly requests both.
-disable-model-invocation: true
+description: Generate a specific, executable master prompt for Codex to deliver projects through rigorous continuous experiments, independent review, and quality evidence. Use when the user invokes improve-by-critics (the superbuild method) or requests an execution prompt, orchestration brief, autonomous improvement protocol, rigorous comparison, multiple reviewers/subagents, or build-evaluate-keep/revert cycles for software, games, interfaces, data, research, documents, automation, media, or another complex deliverable. Do not activate merely because the user wants good implementation; this skill writes the prompt governing the work rather than executing the project, unless the user explicitly requests both. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Improve by critics (Superbuild)

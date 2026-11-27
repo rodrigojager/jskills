@@ -1,7 +1,6 @@
 ---
 name: jmode
-description: Operating mode for rigorous AI-assisted work on a project. A set of principles, playbooks for the common kinds of task, and a flow that keeps automatic agents on the project's intent (plans checked against the ADRs before they run, deliveries reviewed and fixed before merge, a changelog entry and a resume note after each one). Use for /jmode or when asked to work in jmode.
-disable-model-invocation: true
+description: Operating mode for rigorous AI-assisted work on a project. A set of principles, playbooks for the common kinds of task, and a flow that keeps automatic agents on the project's intent (plans checked against the ADRs before they run, deliveries reviewed and fixed before merge, a changelog entry and a resume note after each one). Use for /jmode or when asked to work in jmode. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # jmode
@@ -144,6 +143,8 @@ Match the task to a playbook and follow its steps. A row that names a skill has 
 | Loop until critical reviewers find nothing | the `improve-by-critics` skill |
 
 ## Skills in the pack
+
+No skill is locked: an agent can open any of them. What differs is who starts it. These start when the situation calls for them: `adr-update`, `pre-merge-review`, `blast-radius`, `code-standards`, `register-changelog`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`. Every other skill of the pack waits for the user: never start one on your own, use it when the user asks for it or agrees to it, and when one would help, offer it in one line and wait for the answer. In an automatic run nobody can agree, so use one only when the plan or the ticket names it, and otherwise suggest it in the resume note.
 
 | Need | Skill |
 | --- | --- |

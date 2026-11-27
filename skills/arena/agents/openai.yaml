@@ -2,4 +2,4 @@ interface:
   display_name: "Arena"
   short_description: "Several candidates, one synthesis"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

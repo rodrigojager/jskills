@@ -1,7 +1,6 @@
 ---
 name: improve-codebase-architecture
-description: Scan a codebase for deepening opportunities (shallow modules that could become deep ones), present them as a visual HTML report with before and after diagrams, then work through the one the user picks. Use for /improve-codebase-architecture, "find architectural friction", "what should we refactor", and to make a codebase easier to test and to navigate.
-disable-model-invocation: true
+description: Scan a codebase for deepening opportunities (shallow modules that could become deep ones), present them as a visual HTML report with before and after diagrams, then work through the one the user picks. Use for /improve-codebase-architecture, "find architectural friction", "what should we refactor", and to make a codebase easier to test and to navigate. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Improve codebase architecture

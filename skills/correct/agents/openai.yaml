@@ -2,4 +2,4 @@ interface:
   display_name: "Correct"
   short_description: "Make repeated mistakes impossible"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

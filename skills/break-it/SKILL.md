@@ -1,7 +1,6 @@
 ---
 name: break-it
-description: Adversaries try to break a change or a design, each from a different angle (a careless or hostile user of the real surface, the code's edge cases, the design's assumptions), and only findings proven by a run survive. Use for "try to break this", "adversarial review", "stress test this", "find blind spots", "tear this apart", and before delivering a contested design.
-disable-model-invocation: true
+description: Adversaries try to break a change or a design, each from a different angle (a careless or hostile user of the real surface, the code's edge cases, the design's assumptions), and only findings proven by a run survive. Use for "try to break this", "adversarial review", "stress test this", "find blind spots", "tear this apart", and before delivering a contested design. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Break it

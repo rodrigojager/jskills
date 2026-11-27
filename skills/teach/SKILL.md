@@ -1,7 +1,6 @@
 ---
 name: teach
-description: Explain a body of work so that a person really understands it. Runs how and why, and weaves what they find into one plain account at the person's pace, with a concrete example and a visual page that builds the picture one part at a time. Use for "teach me this", "help me really understand X", "explain this change or subsystem to me".
-disable-model-invocation: true
+description: Explain a body of work so that a person really understands it. Runs how and why, and weaves what they find into one plain account at the person's pace, with a concrete example and a visual page that builds the picture one part at a time. Use for "teach me this", "help me really understand X", "explain this change or subsystem to me". Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Teach

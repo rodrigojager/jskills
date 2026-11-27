@@ -2,4 +2,4 @@ interface:
   display_name: "How"
   short_description: "Explain how it works as a visual page"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

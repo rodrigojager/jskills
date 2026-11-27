@@ -1,6 +1,6 @@
 ---
 name: pre-merge-review
-description: Review a finished delivery before it is approved for merge, on four separate axes, and fix what has one right answer. Intent (does it follow the project's ADRs, or drift from them), spec (does it match the plan, no less and no more), standards (naming, organization, reuse) and blast radius (what it could break outside the diff, proven by running code). Then write the changelog entry, bring the ADRs up to date and write the resume note. Use before approving or merging a branch, a jtasks run or a set of changes, and when asked to review the changes since a commit, branch or tag.
+description: Review a finished delivery before it is approved for merge, on four separate axes, and fix what has one right answer. Intent (does it follow the project's ADRs, or drift from them), spec (does it match the plan, no less and no more), standards (naming, organization, reuse) and blast radius (what it could break outside the diff, proven by running code). Then write the changelog entry, bring the ADRs up to date and write the resume note. Use before approving or merging a branch, a jtasks run or a set of changes, for a "merge review" or a "review before merge", and when asked to review the changes since a commit, branch or tag. It asks the user whether to add the stricter strict-code-audit before it starts.
 ---
 
 # Pre-merge review
@@ -37,7 +37,15 @@ Give each axis to its own reviewer with a fresh context: a subagent when the env
 
 ### A more rigorous review
 
-The level of the review is chosen before it starts: standard (the four axes above) or rigorous. A jtasks plan fixes it when its tasks are written, and the ticket of the review task says which. When the level is rigorous, or the user asks for it, add `strict-code-audit`: its correctness pass and its code-quality pass run as two more reviewers. Their findings are not a second verdict. File each one under the axis it belongs to (correctness and security under spec or blast radius, code quality under standards), drop duplicates, and judge them on the scale of section 4. `break-it` (adversaries whose findings must be proven by a run) can be added the same way for a contested design.
+The level of the review is settled before the reviewers start: standard (the four axes above) or rigorous, which adds `strict-code-audit`.
+
+- **The level was already stated**, by the user or by the ticket of a jtasks review task: use it and do not ask.
+- **The user is there and did not say**: ask once, before starting, whether they want the standard review or the rigorous one with `strict-code-audit`. Say what the rigorous one adds (two more reviewers, one for correctness and security and one for code quality), what it costs (more time and more tokens) and which you recommend for this delivery. Recommend it for a large or risky delivery: many files, shared code, data, security, money. Use `strict-code-audit` only if they agree.
+- **An automatic run with no level stated**: standard. Nobody is asked.
+
+In a rigorous review, open `strict-code-audit`: its correctness pass and its code-quality pass run as two more reviewers. Their findings are not a second verdict. File each one under the axis it belongs to (correctness and security under spec or blast radius, code quality under standards), drop duplicates, and judge them on the scale of section 4.
+
+`break-it` (adversaries whose findings must be proven by a run) follows the same rule for a contested design: offer it, and use it only if the user agrees or the ticket names it.
 
 Reviewer roles use model aliases, not model names: `standard` for the four axes, `deep` for the `strict-code-audit` passes, a different vendor for a second opinion when one is available. The aliases resolve as the `jmode` skill describes.
 

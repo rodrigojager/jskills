@@ -2,4 +2,4 @@ interface:
   display_name: "Improve by metric"
   short_description: "Loop until a measured number hits its target"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

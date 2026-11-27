@@ -1,7 +1,6 @@
 ---
 name: improve-by-metric
-description: Improve one measurable number in a loop until it reaches a target. Fix the metric, the target and the stop rules before starting, build and freeze a harness vetted with the benchmark checklist, then try one change at a time, ordered by impact per effort, keeping only what the measurement proves. Known as hillclimbing. Use for /improve-by-metric and for sustained improvement against a number or a condition a command can check (speed, size, pass rate, error count, score).
-disable-model-invocation: true
+description: Improve one measurable number in a loop until it reaches a target. Fix the metric, the target and the stop rules before starting, build and freeze a harness vetted with the benchmark checklist, then try one change at a time, ordered by impact per effort, keeping only what the measurement proves. Known as hillclimbing. Use for /improve-by-metric and for sustained improvement against a number or a condition a command can check (speed, size, pass rate, error count, score). Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Improve by metric

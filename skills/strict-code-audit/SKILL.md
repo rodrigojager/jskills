@@ -1,7 +1,6 @@
 ---
 name: strict-code-audit
-description: Deep, unusually strict audit of a branch's changes by two independent reviewers run in parallel, one for correctness and security (bugs, breakage of existing behavior, developer-experience regressions, feature-gate leaks) and one for code quality (structure, abstractions, file growth, spaghetti), followed by one synthesis. Use for /strict-code-audit, "thermos", "thermo-nuclear review", a deep or harsh review, and before merging a large or risky delivery. "/strict-code-audit bugs" or "/strict-code-audit quality" runs one of the two.
-disable-model-invocation: true
+description: Deep, unusually strict audit of a branch's changes by two independent reviewers run in parallel, one for correctness and security (bugs, breakage of existing behavior, developer-experience regressions, feature-gate leaks) and one for code quality (structure, abstractions, file growth, spaghetti), followed by one synthesis. Use for /strict-code-audit, "thermos", "thermo-nuclear review", a deep or harsh review, and before merging a large or risky delivery. "/strict-code-audit bugs" or "/strict-code-audit quality" runs one of the two. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Strict code audit

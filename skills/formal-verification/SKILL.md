@@ -1,7 +1,6 @@
 ---
 name: formal-verification
-description: Formally verify the part of a project where a bug costs the most and tests reach the least, and keep that verification true to the code. Create mode finds the target, verifies one property with the tool that fits (a model checker, a prover, a code-level verifier), and leaves a project skill that checks later changes against it. Maintain mode brings the verification back in line after the code, the scope or an ADR changed, and says whether each failure is drift or a real bug. Use for "model-check this race", "prove this invariant", concurrency, retries, state machines, parsers or unsafe code that need more than tests, and "is the model still true to the code".
-disable-model-invocation: true
+description: Formally verify the part of a project where a bug costs the most and tests reach the least, and keep that verification true to the code. Create mode finds the target, verifies one property with the tool that fits (a model checker, a prover, a code-level verifier), and leaves a project skill that checks later changes against it. Maintain mode brings the verification back in line after the code, the scope or an ADR changed, and says whether each failure is drift or a real bug. Use for "model-check this race", "prove this invariant", concurrency, retries, state machines, parsers or unsafe code that need more than tests, and "is the model still true to the code". Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Formal verification

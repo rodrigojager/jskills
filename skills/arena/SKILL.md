@@ -1,7 +1,6 @@
 ---
 name: arena
-description: Give the same task to several candidates in parallel, have a judge score them blind, pick a base and graft the strongest parts of the others into it. Use for /arena, "throw it in the arena", to validate alternatives or ideas across several models, or when a single attempt at a non-trivial design or artifact would lock in the wrong shape.
-disable-model-invocation: true
+description: Give the same task to several candidates in parallel, have a judge score them blind, pick a base and graft the strongest parts of the others into it. Use for /arena, "throw it in the arena", to validate alternatives or ideas across several models, or when a single attempt at a non-trivial design or artifact would lock in the wrong shape. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Arena

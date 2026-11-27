@@ -9,6 +9,8 @@ Checks every skill folder under skills/ and the skills the tools ship:
 - every sibling skill a pack skill names in backticks exists in the collection;
 - the installer catalog (Rust and Python) lists exactly the same optional and standard skills,
   and every listed skill exists;
+- no skill is locked against agents (a locked skill cannot be opened even when the user asks for it),
+  and every description survives a strict front matter parser;
 - files that must stay identical are identical;
 - the handoff template jproject embeds has the sections of the resume-note template.
 
@@ -33,6 +35,9 @@ IDENTICAL = [
 RESUME_TEMPLATE = "skills/resume-note/RESUME.template.md"
 HANDOFF_TEMPLATE = "tools/jproject/templates/items/HANDOFF.md"
 HANDOFF_FILLED = (("{{name}}", "<workstream>"), ("{{date}}", "<YYYY-MM-DD>"))
+# Skills that are locked against agents on purpose. None: whether an agent may start a skill on its own
+# is said in the skill's description, not enforced by a lock.
+LOCKED_ON_PURPOSE = set()
 # Folders whose links are checked. Vendored or generated trees are skipped.
 SKIPPED_PARTS = {"node_modules", ".vendor", "target", "__pycache__", ".test-output", "vendor"}
 
@@ -74,6 +79,19 @@ def main():
             problems.append(f"{name}: front matter name is '{fields.get('name')}'")
         if len(fields.get("description", "")) < 40:
             problems.append(f"{name}: description is missing or too short to say what and when")
+        raw_head = (folder / "SKILL.md").read_text(encoding="utf-8-sig").replace("\r\n", "\n").split("\n---\n")[0]
+        raw_description = next((line[len("description:"):].strip() for line in raw_head.split("\n") if line.startswith("description:")), "")
+        if raw_description[:1] not in ('"', "'", ">", "|") and (": " in raw_description or " #" in raw_description):
+            problems.append(f"{name}: the description has ': ' or ' #', which a strict front matter parser rejects; reword it or quote it")
+        policy = folder / "agents" / "openai.yaml"
+        locked = "disable-model-invocation: true" in raw_head or (
+            policy.is_file() and "allow_implicit_invocation: false" in policy.read_text(encoding="utf-8-sig")
+        )
+        if locked and name not in LOCKED_ON_PURPOSE:
+            problems.append(
+                f"{name}: locked against agents (disable-model-invocation or allow_implicit_invocation: false); "
+                "say in the description that it waits for the user instead"
+            )
         for document in folder.rglob("*.md"):
             if SKIPPED_PARTS & set(document.relative_to(folder).parts):
                 continue

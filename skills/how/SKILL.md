@@ -1,7 +1,6 @@
 ---
 name: how
-description: Explain how something works as a visual, step-by-step page. An animated flow diagram builds up one part at a time, with plain-language narration, one concrete example followed through the system, and the files where each step lives. Use for "how does X work", walkthroughs before changing something, and placement or ownership questions ("where should this live", "which module owns this"). Use why for motivation.
-disable-model-invocation: true
+description: Explain how something works as a visual, step-by-step page. An animated flow diagram builds up one part at a time, with plain-language narration, one concrete example followed through the system, and the files where each step lives. Use for "how does X work", walkthroughs before changing something, and placement or ownership questions ("where should this live", "which module owns this"). Use why for motivation. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # How

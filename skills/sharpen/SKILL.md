@@ -1,7 +1,6 @@
 ---
 name: sharpen
-description: Make a task or a skill deeper, not bigger, without rewriting it. Say what a top professional would do that it does not ask for, compare it with the best existing skills and tools, explain each difference and what adopting it would change, and propose improvements for the user to accept one by one. Use for /sharpen on a prompt, a plan or a skill.
-disable-model-invocation: true
+description: Make a task or a skill deeper, not bigger, without rewriting it. Say what a top professional would do that it does not ask for, compare it with the best existing skills and tools, explain each difference and what adopting it would change, and propose improvements for the user to accept one by one. Use for /sharpen on a prompt, a plan or a skill. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Sharpen

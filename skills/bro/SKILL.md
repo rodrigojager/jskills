@@ -1,7 +1,6 @@
 ---
 name: bro
-description: Restate the last message so that anyone can follow it, with plain words, no jargon, one concrete example, and what it means for the person. Use for /bro, "say it simply", "in plain words", "I did not get it".
-disable-model-invocation: true
+description: Restate the last message so that anyone can follow it, with plain words, no jargon, one concrete example, and what it means for the person. Use for /bro, "say it simply", "in plain words", "I did not get it". Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 Restate your last message for a smart person who does not work in this field and did not follow the details.

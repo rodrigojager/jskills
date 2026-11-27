@@ -128,11 +128,11 @@ Three loops, named after what decides when the work is good enough. They share s
 | [jdeslop](jdeslop/SKILL.md) | Audits an interface for the recurring signs of AI-made design and copy, and lets you compare and approve fixes one at a time. | Checks gathered from several sources, listed in [its sources](jdeslop/references/sources.md). |
 | [jjuicer](juice-it-up/README.md) | Polishes an interface with feedback and small animations, with variants to compare before you approve. | See [its credits](juice-it-up/NOTICE.md). |
 
-## Which ones run on their own
+## Who starts each skill
 
-Some skills are picked up by the agent when the situation calls for them. Others run only when you type their name, because they are expensive or because starting them is always a deliberate act. `architect-it` sits between the two: the agent never starts it unasked, and it can use it as soon as you ask in plain words ("write the plan and use architect-it").
+No skill is locked: the agent can open every one of them. What differs is who starts it. Some are picked up by the agent when the situation calls for them. The others are expensive, or starting them is a deliberate act, so the agent never starts one on its own: it uses one when you ask in plain words ("write the plan and use architect-it") or type its name, and it may offer one in a line and wait for your answer. A plan or a task ticket can name one too, which is how a jtasks run gets its rigorous review.
 
-- **On their own:** the planning and tracking skills, `adr-update`, `register-changelog`, `pre-merge-review`, `blast-radius`, `code-standards`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`.
-- **Only by name:** `jmode`, `arena`, `break-it`, `strict-code-audit`, the three `improve-by-*` loops, `how`, `why`, `teach`, `bro`, `codebase-design`, `improve-codebase-architecture`, `learn-from-session`, `sharpen`, `correct`, `formal-verification`.
+- **The agent starts them:** the planning and tracking skills, `adr-update`, `register-changelog`, `pre-merge-review`, `blast-radius`, `code-standards`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`.
+- **You ask, or you say yes:** `jmode`, `architect-it`, `arena`, `break-it`, `strict-code-audit`, the three `improve-by-*` loops, `how`, `why`, `teach`, `bro`, `codebase-design`, `improve-codebase-architecture`, `learn-from-session`, `sharpen`, `correct`, `formal-verification`.
 
 The full credits, source by source, are in [the jmode notice](jmode/NOTICE.md), and the licenses in [LICENSE](LICENSE).

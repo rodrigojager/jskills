@@ -1,7 +1,6 @@
 ---
 name: learn-from-session
-description: Run a retrospective on a working session. Mine the transcript for durable lessons and turn each into a proposed improvement to the agent's environment (an automated check, a coding standard, a navigation pointer, a leaner instruction file, a cheaper tool, an edit to a skill), for the user to accept one by one. Use for /learn-from-session, "retro", "retrospective", "reflect", "what should we learn from this session".
-disable-model-invocation: true
+description: Run a retrospective on a working session. Mine the transcript for durable lessons and turn each into a proposed improvement to the agent's environment (an automated check, a coding standard, a navigation pointer, a leaner instruction file, a cheaper tool, an edit to a skill), for the user to accept one by one. Use for /learn-from-session, "retro", "retrospective", "reflect", "what should we learn from this session". Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Learn from session

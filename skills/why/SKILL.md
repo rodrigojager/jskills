@@ -1,7 +1,6 @@
 ---
 name: why
-description: Explain why something is the way it is, from the record. Reads the project's ADRs, its plan and divergences, the README and docs, and the commits that introduced and changed it, and returns a cited read on the decisions and trade-offs, with inferences marked. Use for "why does X work this way", "why did we pick Y", design rationale, regressions and postmortems. Use how for runtime behavior.
-disable-model-invocation: true
+description: Explain why something is the way it is, from the record. Reads the project's ADRs, its plan and divergences, the README and docs, and the commits that introduced and changed it, and returns a cited read on the decisions and trade-offs, with inferences marked. Use for "why does X work this way", "why did we pick Y", design rationale, regressions and postmortems. Use how for runtime behavior. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Why

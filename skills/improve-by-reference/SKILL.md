@@ -1,7 +1,6 @@
 ---
 name: improve-by-reference
-description: Turns any goal into one short, paste-ready "gauntlet loop" prompt - a prompt that makes an agent set a concrete quality bar, split the work into small judgeable pieces, run a builder and a separate harsh critic on each, compare blind against the bar, and loop until it wins. Works for builds, writing, code, research, or design. Triggers on "/improve-by-reference", "gauntlet loop", "gauntlet this", "make a gauntlet prompt", "loop until it beats X".
-disable-model-invocation: true
+description: Turns any goal into one short, paste-ready "gauntlet loop" prompt - a prompt that makes an agent set a concrete quality bar, split the work into small judgeable pieces, run a builder and a separate harsh critic on each, compare blind against the bar, and loop until it wins. Works for builds, writing, code, research, or design. Triggers on "/improve-by-reference", "gauntlet loop", "gauntlet this", "make a gauntlet prompt", "loop until it beats X". Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Improve by reference (the Gauntlet Loop)

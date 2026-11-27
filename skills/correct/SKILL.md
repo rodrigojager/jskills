@@ -1,7 +1,6 @@
 ---
 name: correct
-description: Find the mistakes agents keep repeating in this project and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write a project skill or a rule last. Prove that each check fails on a real past mistake. Use for /correct, and when the same correction has been given more than once.
-disable-model-invocation: true
+description: Find the mistakes agents keep repeating in this project and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write a project skill or a rule last. Prove that each check fails on a real past mistake. Use for /correct, and when the same correction has been given more than once. Never start it on your own. Use it when the user asks for it or agrees to it, or when a plan or a ticket names it. When it would help, offer it in one line and wait.
 ---
 
 # Correct
