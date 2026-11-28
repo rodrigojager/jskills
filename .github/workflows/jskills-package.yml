@@ -38,6 +38,8 @@ jobs:
           $python = if ($IsWindows) { 'python' } else { 'python3' }
           & $python -I scripts/check_skills.py
           if ($LASTEXITCODE -ne 0) { throw 'The skill checks failed' }
+          & $python -I scripts/test_architecture_lint.py
+          if ($LASTEXITCODE -ne 0) { throw 'The tests of the architect-it lint failed' }
       - name: Build the five native executables
         run: |
           $bin = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/bin"
