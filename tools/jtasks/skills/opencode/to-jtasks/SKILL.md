@@ -9,7 +9,7 @@ The input is always a plan written by `to-plan`: its `PLAN.md` with the fixed se
 
 Slice the requested work into useful deliverables and dependencies first. Preserve original requirements and IDs, concrete acceptance outcomes, named dependency artifacts and scope limits in task context. Use explicit file or named reservations for concurrent work. Do not generate a heavy check for every small edit by habit.
 
-**An architecture child is used when it exists, and never required.** A plan may have a child `PLAN-architecture.md` (written by the optional `architect-it` skill) with the shape of each slice. When it is there, map each of its slices to a task with what the helper already offers, and nothing new in the intent: give the task its own section through a read entry or a text pointer (`{"file": "PLAN-architecture.md", "section": "A1: <title>"}`), give every task the child's Shared shape section as one shared read file, and take each task's reservations from the files its slice names. Do not retype the shape in the spec. When it is not there, slice from the plan as it is.
+**An architecture child is used when it exists, and never required.** A plan may have a child `PLAN-architecture.md` (written by the optional `architect-it` skill) with the shape of each slice. When it is there, map each of its slices to a task with what the helper already offers, and nothing new in the intent: give the task its own section through a read entry or a text pointer (`{"file": "PLAN-architecture.md", "section": "A1: <title>"}`), give every task the child's Shared shape section as one shared read file, and take each task's reservations from the files its slice names under Files and Wires in. Do not retype the shape in the spec. When the `architect-it` skill is installed with its lint, run it on the child before composing a new intent and correct the child until it reports no error (`python <architect-it skill>/scripts/architecture.py lint <PLAN-architecture.md> --repo <checkout>`); a run that is already imported is not held back by it. When the child is not there, slice from the plan as it is.
 
 **Nothing in a run waits for a person.** Tasks run unattended, and a worker cannot receive an answer during the run. So:
 
@@ -17,6 +17,8 @@ Slice the requested work into useful deliverables and dependencies first. Preser
 - A check that a person would do is done by the task itself through automation (Playwright or another browser driver, mouse and keyboard control of the app, a CLI or API call). When it cannot be automated, the task takes it as approved, records what it could not check in PROGRESS.md, and completes.
 - What truly needs the person (a credential they hold, a purchase, a physical device) is ready before the run starts; it is not a task.
 - The user reviews the finished work afterwards, in a pair-programming session or by asking for another run with what did and did not work.
+
+**What a task may decide alone.** Put this line in the common `context.limits` of every plan, as it is: "How you build is yours to decide and record. What your requirements ask for is not: when one of them cannot be delivered, finish the rest and report the task as blocked, naming it. A missing registration (a stub, a mount, a list entry) is not a blocker: make the smallest edit that adds it." Without it, a task that drops a deliverable completes with a note nobody reads, and a task that lacks a stub stops the run.
 
 For **each future plan**, explicitly ask the user these decisions, even when a previous queue used a particular policy:
 
