@@ -101,7 +101,7 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:9px}
 .task-row.is-pending .task-title,.task-row.is-superseded .task-title{color:var(--dim)}
 .task-row.is-running .task-title{color:#f0cba4}
 .task-duration{margin-left:auto;font:9px/1.5 'Cascadia Code',Consolas,monospace;color:var(--muted);white-space:nowrap}
-.row-chevron{color:#7d8792;font-size:14px;flex-shrink:0}
+.row-chevron{color:#7d8792;width:12px;height:12px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .task-expansion{padding:2px 18px 20px 44px}
 .task-expansion>.muted{font-size:11px}
 .list-end{padding:12px 18px;font-size:9px;color:var(--dim);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
