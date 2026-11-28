@@ -33,4 +33,4 @@ Tell the user what stopped the run and what you decided, each time.
 - `graph revise --run <id> --add-tasks <composed intent> --depends <task>=<ids> --reason "<why>" --dry-run --output <file>`; read the proposal; then the same command without `--dry-run`. It needs a live controller.
 - Only a pending task can have its dependencies replaced. When the task you wanted to hold has already started, make the new task depend on it, and make the tasks that follow it wait for the new one.
 - A new task maps only to requirement IDs the run does not have yet.
-- A revision that changes the consumers of a prerequisite operation invalidates that operation, and the controller runs it again. Expect the prerequisite to repeat when the new task belongs to a group it serves.
+- A revision that adds a task invalidates the run's prerequisite operation, and the controller queues it again. In the two revisions observed this happened also when the new task was not one of its consumers. Expect the prerequisite to repeat (a reinstall, for an install step), and prefer a moment when a repeat is harmless.
