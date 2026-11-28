@@ -60,7 +60,15 @@ impl Setup {
         }
     }
     fn preview(&self) -> Preview {
-        cleanup::preview_with(&self.conn, &self.workspace, &["demo".into()], false, false).unwrap()
+        cleanup::preview_with(
+            &self.conn,
+            &self.workspace,
+            &["demo".into()],
+            false,
+            false,
+            false,
+        )
+        .unwrap()
     }
     fn output(&self) -> PathBuf {
         let dir = self.workspace.data.join("runs/demo");
@@ -182,6 +190,7 @@ fn fake_removal_retires_only_selected_sql_ownership_without_deleting_any_files()
         &s.guard,
         &approval,
         false,
+        false,
         &mut recording,
     )
     .unwrap();
@@ -224,6 +233,7 @@ fn changed_bytes_or_sql_require_new_approval_before_any_removal() {
         &s.guard,
         &approval,
         false,
+        false,
         &mut recording,
     )
     .unwrap_err();
@@ -243,6 +253,7 @@ fn changed_bytes_or_sql_require_new_approval_before_any_removal() {
             &s.guard,
             &approval,
             false,
+            false,
             &mut recording
         )
         .is_err()
@@ -261,7 +272,7 @@ fn inactive_unfinished_history_is_never_automatically_selected_or_discarded() {
         .execute("UPDATE tasks SET state='blocked' WHERE run_id='demo'", [])
         .unwrap();
     assert!(
-        cleanup::preview_with(&s.conn, &s.workspace, &[], true, true)
+        cleanup::preview_with(&s.conn, &s.workspace, &[], true, true, false)
             .unwrap()
             .runs
             .is_empty()
@@ -277,6 +288,7 @@ fn inactive_unfinished_history_is_never_automatically_selected_or_discarded() {
             &s.guard,
             &p,
             false,
+            false,
             &mut recording
         )
         .unwrap_err()
@@ -284,7 +296,7 @@ fn inactive_unfinished_history_is_never_automatically_selected_or_discarded() {
         .contains("discard-resume")
     );
     let strict =
-        cleanup::preview_with(&s.conn, &s.workspace, &["demo".into()], false, true).unwrap();
+        cleanup::preview_with(&s.conn, &s.workspace, &["demo".into()], false, true, false).unwrap();
     assert!(!strict.runs[0].blockers.is_empty());
     cleanup::execute_with(
         &mut s.conn,
@@ -292,6 +304,7 @@ fn inactive_unfinished_history_is_never_automatically_selected_or_discarded() {
         &s.guard,
         &p,
         true,
+        false,
         &mut recording,
     )
     .unwrap();
@@ -319,6 +332,7 @@ fn terminal_result_does_not_prove_empty_custody_and_preview_never_reconciles() {
             &s.guard,
             &p,
             false,
+            false,
             &mut recording
         )
         .is_err()
@@ -339,7 +353,15 @@ fn terminal_result_does_not_prove_empty_custody_and_preview_never_reconciles() {
 fn traversal_forged_approval_and_live_checkout_controller_are_refused() {
     let mut s = Setup::new();
     assert!(
-        cleanup::preview_with(&s.conn, &s.workspace, &["../demo".into()], false, false).is_err()
+        cleanup::preview_with(
+            &s.conn,
+            &s.workspace,
+            &["../demo".into()],
+            false,
+            false,
+            false
+        )
+        .is_err()
     );
     s.output();
     let mut p = s.preview();
@@ -352,13 +374,14 @@ fn traversal_forged_approval_and_live_checkout_controller_are_refused() {
             &s.guard,
             &p,
             false,
+            false,
             &mut recording
         )
         .is_err()
     );
     assert!(recording.paths.is_empty());
     assert!(
-        cleanup::execute(&s.workspace, &s.preview(), false)
+        cleanup::execute(&s.workspace, &s.preview(), false, false)
             .unwrap_err()
             .to_string()
             .contains("another foreground controller")
@@ -380,6 +403,7 @@ fn failed_filesystem_action_retains_database_rows_for_explicit_recovery() {
             &s.workspace,
             &s.guard,
             &p,
+            false,
             false,
             &mut recording
         )
@@ -477,6 +501,7 @@ fn run_with_reviewer_selection_is_cleaned_children_first_and_leaves_no_violation
         &s.guard,
         &approval,
         false,
+        false,
         &mut recording,
     )
     .unwrap();
@@ -515,6 +540,7 @@ fn rows_of_another_run_left_dangling_fail_the_cleanup_before_any_removal() {
         &s.workspace,
         &s.guard,
         &approval,
+        false,
         false,
         &mut recording,
     )
@@ -558,6 +584,195 @@ fn cli_preview_is_read_only_and_requires_reviewed_inventory_for_execution() {
             .call(&["clean", "--run", "demo", "--discard-resume"])
             .status
             .success()
+    );
+}
+
+impl Setup {
+    fn preview_accepting_absent(&self) -> Preview {
+        cleanup::preview_with(
+            &self.conn,
+            &self.workspace,
+            &["demo".into()],
+            false,
+            false,
+            true,
+        )
+        .unwrap()
+    }
+}
+
+#[test]
+fn run_whose_output_is_gone_is_cleaned_only_with_the_flag_at_preview_and_execution() {
+    let mut s = Setup::new();
+    let attempt = s.attempt("retired", true);
+    s.review(&attempt);
+    let review = s.workspace.data.join("reviews/review-one");
+    fs::remove_dir_all(&attempt).unwrap();
+    fs::remove_dir_all(&review).unwrap();
+    s.conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let other_before = s.tables_with_rows_of("other");
+    let mut recording = Recording::default();
+
+    let strict = s.preview();
+    assert!(
+        strict.runs[0]
+            .blockers
+            .iter()
+            .any(|b| b.contains("missing custody proof") && b.contains("a-one"))
+    );
+    assert!(strict.runs[0].absent_roots.is_empty());
+    assert!(
+        cleanup::execute_with(
+            &mut s.conn,
+            &s.workspace,
+            &s.guard,
+            &strict,
+            false,
+            true,
+            &mut recording
+        )
+        .is_err()
+    );
+
+    let approval = s.preview_accepting_absent();
+    let run = &approval.runs[0];
+    assert!(run.blockers.is_empty(), "{:?}", run.blockers);
+    assert_eq!(run.absent_roots, [attempt.clone(), review.clone()]);
+    assert!(
+        approval
+            .warnings
+            .iter()
+            .any(|w| w.contains("2 owned output root(s) have no output left"))
+    );
+    // The approval alone is not enough: execution must acknowledge the waiver too.
+    let error = cleanup::execute_with(
+        &mut s.conn,
+        &s.workspace,
+        &s.guard,
+        &approval,
+        false,
+        false,
+        &mut recording,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("--accept-absent-output"), "{error}");
+    assert_eq!(s.count("demo"), 1);
+
+    let receipt = cleanup::execute_with(
+        &mut s.conn,
+        &s.workspace,
+        &s.guard,
+        &approval,
+        false,
+        true,
+        &mut recording,
+    )
+    .unwrap();
+    assert_eq!(receipt.waived_custody, [attempt, review]);
+    assert_eq!(s.count("demo"), 0);
+    assert_eq!(s.count("other"), 1);
+    assert_eq!(s.tables_with_rows_of("other"), other_before);
+    assert_eq!(s.tables_with_rows_of("demo"), Vec::<String>::new());
+    let violations = s
+        .conn
+        .prepare("PRAGMA foreign_key_check")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .count();
+    assert_eq!(violations, 0);
+}
+
+#[test]
+fn existing_root_without_custody_still_blocks_with_the_flag() {
+    let s = Setup::new();
+    let attempt = s.attempt("retired", true);
+    fs::remove_file(attempt.join("custody.json")).unwrap();
+    let p = s.preview_accepting_absent();
+    assert!(
+        p.runs[0]
+            .blockers
+            .iter()
+            .any(|b| b.contains("missing custody proof") && b.contains("a-one"))
+    );
+    assert!(p.runs[0].absent_roots.is_empty());
+}
+
+#[test]
+fn torn_or_nonempty_custody_still_blocks_with_the_flag() {
+    let s = Setup::new();
+    let attempt = s.attempt("retired", true);
+    fs::write(attempt.join("custody.json"), b"{\"platform\":").unwrap();
+    let torn = s.preview_accepting_absent();
+    assert!(
+        torn.runs[0]
+            .blockers
+            .iter()
+            .any(|b| b.contains("unresolved custody"))
+    );
+    // A record that is complete but not empty is equally unresolved.
+    let record = jtasks::execution::custody::Record {
+        platform: std::env::consts::OS.into(),
+        scope: format!("jtasks-{}", uuid::Uuid::new_v4()),
+        pid: Some(1234),
+        start: Some("identity".into()),
+        bound: true,
+        empty: false,
+    };
+    fs::write(
+        attempt.join("custody.json"),
+        serde_json::to_vec(&record).unwrap(),
+    )
+    .unwrap();
+    let live = s.preview_accepting_absent();
+    assert!(
+        live.runs[0]
+            .blockers
+            .iter()
+            .any(|b| b.contains("unresolved custody") && b.contains("a-one"))
+    );
+    assert!(live.runs[0].absent_roots.is_empty());
+    assert!(attempt.join("custody.json").is_file());
+}
+
+#[test]
+fn absent_roots_are_omitted_from_json_when_empty_and_old_json_still_parses() {
+    let s = Setup::new();
+    s.attempt("retired", true);
+    let p = s.preview();
+    let text = serde_json::to_string(&p).unwrap();
+    assert!(!text.contains("absent_roots"));
+    let parsed: Preview = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed, p);
+    let mut receipt = serde_json::json!({
+        "contract_version": 1, "approval_sha256": "x", "checkout": "c", "data_root": "d",
+        "removed_runs": [], "removed_paths": [], "removed_rows": 0, "removed_file_bytes": 0,
+        "retained_shared": [], "finished_only": false
+    });
+    let parsed: cleanup::Receipt = serde_json::from_value(receipt.clone()).unwrap();
+    assert!(parsed.waived_custody.is_empty());
+    let text = serde_json::to_string(&parsed).unwrap();
+    assert!(!text.contains("waived_custody"));
+    receipt["waived_custody"] = serde_json::json!(["gone"]);
+    assert!(
+        serde_json::to_string(&serde_json::from_value::<cleanup::Receipt>(receipt).unwrap())
+            .unwrap()
+            .contains("waived_custody")
+    );
+}
+
+#[test]
+fn cli_rejects_accept_absent_output_with_previous() {
+    let mut fixture = Fixture::new();
+    fixture.data = fixture.root.join(".git/jtasks-v2");
+    fixture.import(serde_json::json!([task("T1", &[], "completed", "done")]));
+    let output = fixture.call(&["clean", "--previous", "--accept-absent-output"]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("cannot be used with"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
@@ -617,7 +832,10 @@ fn linked_owned_directory_is_refused_even_if_target_stays_inside_runtime_data() 
             String::from_utf8_lossy(&output.stderr)
         );
     }
-    assert!(cleanup::preview_with(&s.conn, &s.workspace, &["demo".into()], false, false).is_err());
+    assert!(
+        cleanup::preview_with(&s.conn, &s.workspace, &["demo".into()], false, false, false)
+            .is_err()
+    );
     assert!(target.is_dir());
 }
 
@@ -646,6 +864,7 @@ fn terminal_review_requires_positive_empty_proof_for_both_scopes() {
             &s.guard,
             &p,
             false,
+            false,
             &mut recording
         )
         .is_err()
@@ -672,6 +891,7 @@ fn terminal_review_requires_positive_empty_proof_for_both_scopes() {
             &s.workspace,
             &s.guard,
             &p,
+            false,
             false,
             &mut recording
         )

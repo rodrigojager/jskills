@@ -468,7 +468,8 @@ fn checkpoint_tables_have_run_cleanup_ownership_and_uncertain_intents_are_preser
         assert_eq!(step, rusqlite::ffi::SQLITE_DONE);
         assert_eq!(finish, rusqlite::ffi::SQLITE_OK);
     }
-    let approval = cleanup::preview_with(&conn, &workspace, &["demo".into()], false, true).unwrap();
+    let approval =
+        cleanup::preview_with(&conn, &workspace, &["demo".into()], false, true, false).unwrap();
     assert!(
         approval.runs[0].blockers.is_empty(),
         "{:?}",
@@ -490,7 +491,7 @@ fn checkpoint_tables_have_run_cleanup_ownership_and_uncertain_intents_are_preser
     conn.execute("UPDATE checkpoint_receipts SET state='intent'", [])
         .unwrap();
     let uncertain =
-        cleanup::preview_with(&conn, &workspace, &["demo".into()], false, true).unwrap();
+        cleanup::preview_with(&conn, &workspace, &["demo".into()], false, true, false).unwrap();
     assert!(
         uncertain.runs[0]
             .blockers
@@ -505,6 +506,7 @@ fn checkpoint_tables_have_run_cleanup_ownership_and_uncertain_intents_are_preser
         &workspace,
         &guard,
         &approval,
+        false,
         false,
         &mut removal,
     )

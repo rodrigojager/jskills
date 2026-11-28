@@ -238,7 +238,7 @@ jtasks clean --run old --json
 jtasks clean --approve <reviewed-inventory.json> --yes
 ```
 
-The first command previews an exact versioned inventory without mutation. Review/save it in the artifact area before explicitly applying the unchanged inventory. Incomplete inactive history additionally requires `--discard-resume`. `--previous --finished-only` selects completed runs for consumers such as jproject. Active or uncertain custody, changed inventory and uncertain checkpoint intent block removal. The shared SQLite database/sidecars and advisory registry are retained; cleanup does not reconcile custody, release reservations or delete source. No cleanup is automatic.
+The first command previews an exact versioned inventory without mutation. Review/save it in the artifact area before explicitly applying the unchanged inventory. Incomplete inactive history additionally requires `--discard-resume`. A run whose owned output folders are already gone (for example after an interrupted cleanup) has no custody proof to show: preview it with explicit `--run` plus `--accept-absent-output` (never with `--previous`), which lists those roots as `absent_roots` and warns that their process scopes can no longer be proven empty, and execute with `--accept-absent-output` too. A root that still exists without a valid custody record keeps blocking. `--previous --finished-only` selects completed runs for consumers such as jproject. Active or uncertain custody, changed inventory and uncertain checkpoint intent block removal. The shared SQLite database/sidecars and advisory registry are retained; cleanup does not reconcile custody, release reservations or delete source. No cleanup is automatic.
 
 ## Human language and stable machine output
 

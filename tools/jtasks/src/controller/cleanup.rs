@@ -43,6 +43,10 @@ pub struct Run {
     pub discards_resumability: bool,
     pub blockers: Vec<String>,
     pub roots: Vec<PathBuf>,
+    /// Child roots whose whole folder is already gone, accepted without a custody proof
+    /// (only with `--accept-absent-output`). Part of the reviewed inventory.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub absent_roots: Vec<PathBuf>,
     pub entries: Vec<Entry>,
     pub rows: Vec<Rows>,
     pub bytes: u64,
@@ -74,6 +78,9 @@ pub struct Receipt {
     pub removed_file_bytes: u64,
     pub retained_shared: Vec<PathBuf>,
     pub finished_only: bool,
+    /// Roots whose custody proof was waived because no output was left.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waived_custody: Vec<PathBuf>,
 }
 
 fn hash(bytes: &[u8]) -> String {
@@ -316,9 +323,17 @@ pub fn preview(
     selection: &[String],
     previous: bool,
     finished_only: bool,
+    accept_absent: bool,
 ) -> Result<Preview> {
     let conn = crate::read::projections::open(workspace)?;
-    preview_with(&conn, workspace, selection, previous, finished_only)
+    preview_with(
+        &conn,
+        workspace,
+        selection,
+        previous,
+        finished_only,
+        accept_absent,
+    )
 }
 
 /// Accept a snapshot connection so execution can inventory within its immediate
@@ -329,7 +344,12 @@ pub fn preview_with(
     selection: &[String],
     previous: bool,
     finished_only: bool,
+    accept_absent: bool,
 ) -> Result<Preview> {
+    ensure!(
+        !(accept_absent && previous),
+        "--accept-absent-output requires explicit run selection"
+    );
     let (checkout, data_root) = roots(workspace)?;
     let names = tables(conn)?;
     let selected = if previous {
@@ -406,6 +426,7 @@ pub fn preview_with(
                     .into(),
             );
         }
+        let mut absent_roots = Vec::new();
         let mut owned_roots = vec![workspace.data.join("runs").join(&id)];
         for (table_name, directory) in [
             ("attempts", "attempts"),
@@ -425,12 +446,26 @@ pub fn preview_with(
                     // scope; absent/torn records need management reconciliation.
                     _ => true,
                 };
-                if exists(&root)? {
+                let present = exists(&root)?;
+                if present {
                     checked(&root)?;
                 }
-                custody(&root.join("custody.json"), &mut blockers, required)?;
-                if directory == "reviews" {
-                    custody(&root.join("snapshot/custody.json"), &mut blockers, true)?;
+                if !present && accept_absent {
+                    // A custody proof protects output that still exists and a process
+                    // scope that may still be alive. When the whole root is gone (for
+                    // example after a cleanup that removed files and then failed or was
+                    // interrupted) only rows are left to remove; the checks above still
+                    // require every attempt, command and review to be terminal, and the
+                    // operator approves this exact list. A root that exists without a
+                    // proof still blocks, so partial output is never waived.
+                    if required {
+                        absent_roots.push(root.clone());
+                    }
+                } else {
+                    custody(&root.join("custody.json"), &mut blockers, required)?;
+                    if directory == "reviews" {
+                        custody(&root.join("snapshot/custody.json"), &mut blockers, true)?;
+                    }
                 }
                 owned_roots.push(root);
             }
@@ -454,6 +489,8 @@ pub fn preview_with(
         }
         blockers.sort();
         blockers.dedup();
+        absent_roots.sort();
+        absent_roots.dedup();
         let rows = names
             .iter()
             .map(|name| row_inventory(conn, name, &id))
@@ -466,12 +503,18 @@ pub fn preview_with(
             discards_resumability: !finished,
             blockers,
             roots: canonical_roots,
+            absent_roots,
             entries,
             rows,
             bytes,
         });
     }
     let bytes = runs.iter().map(|r| r.bytes).sum();
+    let mut warnings = vec!["Removal is permanent; explicitly selected unfinished history loses same-task sessions and resumability.".into(), "Database byte reclamation is not promised: the shared SQLite database/sidecars, configuration and advisory registry are retained.".into()];
+    let absent: usize = runs.iter().map(|r| r.absent_roots.len()).sum();
+    if absent > 0 {
+        warnings.push(format!("{absent} owned output root(s) have no output left; their process scopes can no longer be proven empty. Executing requires --accept-absent-output."));
+    }
     let mut retained_shared = vec![
         workspace.database(),
         registry,
@@ -486,7 +529,16 @@ pub fn preview_with(
     }
     retained_shared.sort();
     retained_shared.dedup();
-    Ok(Preview { contract_version: CONTRACT_VERSION, checkout, data_root, finished_only: finished_only || previous, runs, bytes, retained_shared, warnings: vec!["Removal is permanent; explicitly selected unfinished history loses same-task sessions and resumability.".into(), "Database byte reclamation is not promised: the shared SQLite database/sidecars, configuration and advisory registry are retained.".into()] })
+    Ok(Preview {
+        contract_version: CONTRACT_VERSION,
+        checkout,
+        data_root,
+        finished_only: finished_only || previous,
+        runs,
+        bytes,
+        retained_shared,
+        warnings,
+    })
 }
 
 /// The only destructive filesystem seam. Tests inject a recording implementation;
@@ -556,7 +608,12 @@ fn foreign_key_violations(
         .collect::<rusqlite::Result<_>>()?)
 }
 
-pub fn execute(workspace: &Workspace, approval: &Preview, discard_resume: bool) -> Result<Receipt> {
+pub fn execute(
+    workspace: &Workspace,
+    approval: &Preview,
+    discard_resume: bool,
+    accept_absent: bool,
+) -> Result<Receipt> {
     let guard = ControllerGuard::acquire(&workspace.git_dir)?;
     checked(&workspace.database())?;
     let mut conn =
@@ -568,6 +625,7 @@ pub fn execute(workspace: &Workspace, approval: &Preview, discard_resume: bool) 
         &guard,
         approval,
         discard_resume,
+        accept_absent,
         &mut Filesystem,
     )
 }
@@ -578,6 +636,7 @@ pub fn execute_with(
     _guard: &ControllerGuard,
     approval: &Preview,
     discard_resume: bool,
+    accept_absent: bool,
     removal: &mut impl Removal,
 ) -> Result<Receipt> {
     ensure!(
@@ -593,6 +652,10 @@ pub fn execute_with(
         discard_resume || !approval.runs.iter().any(|r| r.discards_resumability),
         "unfinished history requires --discard-resume"
     );
+    ensure!(
+        accept_absent || approval.runs.iter().all(|r| r.absent_roots.is_empty()),
+        "output roots are already gone; their custody cannot be proven and requires --accept-absent-output"
+    );
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.pragma_update(None, "defer_foreign_keys", "ON")?;
     let selection = approval
@@ -600,7 +663,14 @@ pub fn execute_with(
         .iter()
         .map(|r| r.id.clone())
         .collect::<Vec<_>>();
-    let current = preview_with(&tx, workspace, &selection, false, approval.finished_only)?;
+    let current = preview_with(
+        &tx,
+        workspace,
+        &selection,
+        false,
+        approval.finished_only,
+        accept_absent,
+    )?;
     ensure!(
         &current == approval,
         "cleanup ownership/inventory changed; a new preview and approval are required"
@@ -668,5 +738,10 @@ pub fn execute_with(
         removed_file_bytes: current.bytes,
         retained_shared: current.retained_shared,
         finished_only: current.finished_only,
+        waived_custody: current
+            .runs
+            .iter()
+            .flat_map(|run| run.absent_roots.iter().cloned())
+            .collect(),
     })
 }
