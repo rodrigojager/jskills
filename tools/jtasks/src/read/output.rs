@@ -105,6 +105,20 @@ impl<R: BufRead> Records<R> {
     }
 }
 
+impl<R: BufRead + Seek> Records<R> {
+    /// Revisit the latest record on the same capture, without changing provenance.
+    pub(crate) fn revisit<T>(
+        &mut self,
+        record: &Record,
+        read: impl FnOnce(std::io::Take<&mut R>) -> T,
+    ) -> Result<T> {
+        self.reader.seek(SeekFrom::Start(record.start))?;
+        let result = read((&mut self.reader).take(record.end - record.start));
+        self.reader.seek(SeekFrom::Start(record.end))?;
+        Ok(result)
+    }
+}
+
 /// JSON metadata is also bounded; I/O/parse failures remain errors, never empty state.
 pub fn json_file(path: &Path) -> Result<Value> {
     let mut bytes = Vec::new();

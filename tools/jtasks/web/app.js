@@ -65,6 +65,17 @@ function icon(value) {
   const n = el('span', value === 'running' ? '' : ({completed:'✓',pending:'○',failed:'✕',needs_intervention:'✕',blocked:'!',superseded:'−'})[value] || '◌', `task-icon ${value || 'unknown'}`);
   n.setAttribute('aria-label', statusName(value)); n.setAttribute('role','img'); return n;
 }
+function taskChevron() {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNamespace, 'svg');
+  svg.setAttribute('class', 'row-chevron');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svgNamespace, 'path');
+  path.setAttribute('d', 'm6 9 6 6 6-6');
+  svg.append(path);
+  return svg;
+}
 async function allTasks(status, ticket) {
   const tasks = [], seen = new Set(); let after = 0;
   for (;;) {
@@ -124,8 +135,7 @@ function taskRows(tasks) {
       const copy=el('span',undefined,'task-copy'); copy.append(el('span',task.id,'task-id'),el('span',task.deliverable,'task-title'));
       const time=el('span',task.state==='pending' && !task.current_attempt ? '—' : duration(task.clock?.active_ms),'task-duration'); time.title='Recorded active execution time';
       if(task.state==='running' && Number.isFinite(task.clock?.active_ms))live(time,task.clock.active_ms);
-      const chevron=el('span','⌄','row-chevron'); chevron.setAttribute('aria-hidden','true');
-      row.append(icon(task.state),copy,time,chevron);
+      row.append(icon(task.state),copy,time,taskChevron());
       const content=el('div',undefined,'task-expansion'); item.append(row,content); list.append(item);
       let request=0, loaded=false;
       item.ontoggle=async()=>{

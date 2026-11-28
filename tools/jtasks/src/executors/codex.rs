@@ -3,6 +3,7 @@
 use crate::{
     controller::cooldowns::Hint,
     domain::types::{Receipt, Task},
+    read::output::{MAX_RECORD_BYTES, Records},
     storage::{Store, Workspace},
 };
 use anyhow::{Context, Result, ensure};
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
-    io::BufReader,
+    io::{self, BufRead, BufReader, Read},
     net::SocketAddr,
     path::{Path, PathBuf},
     process::Command,
@@ -243,6 +244,144 @@ pub fn launch(
         .context("could not launch the configured Codex executable")
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandOutputEvent {
+    #[serde(rename = "type")]
+    kind: String,
+    item: CommandOutputItem,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandOutputItem {
+    #[serde(rename = "type")]
+    kind: String,
+    aggregated_output: String,
+    #[serde(rename = "id")]
+    _id: Option<String>,
+    #[serde(rename = "command")]
+    _command: Option<String>,
+    #[serde(rename = "exit_code")]
+    _exit_code: Option<i32>,
+    #[serde(rename = "status")]
+    _status: Option<String>,
+}
+
+/// Validate the output string a character at a time. serde's ignored-string
+/// path also skips UTF-8 and surrogate validation, which this proof needs.
+fn discard_output_string(input: &mut impl BufRead) -> io::Result<bool> {
+    while let Some(byte) = input.bytes().next().transpose()? {
+        match byte {
+            b'"' => return Ok(true),
+            b'\\' => {
+                // A JSON escape can span two UTF-16 code units.
+                let mut escape = [b'"'; 14];
+                escape[1] = b'\\';
+                input.read_exact(&mut escape[2..3])?;
+                let end = if escape[2] == b'u' {
+                    input.read_exact(&mut escape[3..7])?;
+                    if escape[3].eq_ignore_ascii_case(&b'd')
+                        && matches!(escape[4].to_ascii_lowercase(), b'8'..=b'9' | b'a'..=b'b')
+                    {
+                        input.read_exact(&mut escape[7..13])?;
+                        14
+                    } else {
+                        8
+                    }
+                } else {
+                    4
+                };
+                if serde_json::from_slice::<char>(&escape[..end]).is_err() {
+                    return Ok(false);
+                }
+            }
+            0..=31 => return Ok(false),
+            32..=127 => {}
+            _ => {
+                let width = byte.leading_ones() as usize;
+                if !(2..=4).contains(&width) {
+                    return Ok(false);
+                }
+                let mut character = [byte; 4];
+                input.read_exact(&mut character[1..width])?;
+                if std::str::from_utf8(&character[..width]).is_err() {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Replace the streamed output with an empty string, then let serde validate
+/// the bounded remainder and reject ambiguous or unknown event fields.
+fn is_command_output(mut input: impl BufRead) -> io::Result<bool> {
+    let mut envelope = Vec::new();
+    let mut output_key = false;
+    let mut output_value = false;
+    let mut discarded_output = false;
+    while let Some(byte) = input.by_ref().bytes().next().transpose()? {
+        if byte == b'\n' {
+            return Ok(discarded_output
+                && envelope.trim_ascii_start().first() == Some(&b'{')
+                && input.bytes().next().transpose()?.is_none()
+                && serde_json::from_slice::<CommandOutputEvent>(&envelope).is_ok_and(|event| {
+                    event.kind == "item.completed"
+                        && event.item.kind == "command_execution"
+                        && event.item.aggregated_output.is_empty()
+                }));
+        }
+        if envelope.len() == MAX_RECORD_BYTES {
+            return Ok(false);
+        }
+        envelope.push(byte);
+        match byte {
+            b'"' if output_value => {
+                if discarded_output
+                    || envelope.len() == MAX_RECORD_BYTES
+                    || !discard_output_string(&mut input)?
+                {
+                    return Ok(false);
+                }
+                envelope.push(b'"');
+                discarded_output = true;
+                output_value = false;
+            }
+            b'"' => {
+                let start = envelope.len() - 1;
+                let mut escaped = false;
+                loop {
+                    let Some(byte) = input.by_ref().bytes().next().transpose()? else {
+                        return Ok(false);
+                    };
+                    if byte == b'\n' || envelope.len() == MAX_RECORD_BYTES {
+                        return Ok(false);
+                    }
+                    envelope.push(byte);
+                    if byte == b'"' && !escaped {
+                        break;
+                    }
+                    escaped = byte == b'\\' && !escaped;
+                }
+                output_key = serde_json::from_slice::<String>(&envelope[start..])
+                    .is_ok_and(|key| key == "aggregated_output");
+                output_value = false;
+            }
+            b':' => {
+                output_value = output_key;
+                output_key = false;
+            }
+            b' ' | b'\t' | b'\r' => {}
+            _ => {
+                output_key = false;
+                output_value = false;
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Parse complete newline-delimited records; source bytes are never rewritten.
 /// Chunk boundaries disappear in the capture file. A trailing partial record is
 /// preserved and counted as invalid, and cannot become a designated result.
@@ -269,9 +408,21 @@ pub fn observe(dir: &Path, task: &str, attempt: &str) -> Result<(Observation, Op
         .and_then(|metadata| metadata.modified())
         .ok()
         .map(DateTime::<Local>::from);
-    let mut reader = crate::read::output::Records::new(BufReader::new(stdout));
+    let mut reader = Records::new(BufReader::new(stdout));
     while let Some(record) = reader.next_record()? {
         let Some(mut bytes) = record.bytes else {
+            if record.end - record.start > MAX_RECORD_BYTES as u64 {
+                let verified = reader.revisit(&record, |mut span| {
+                    is_command_output(&mut span)
+                        .map(|command_output| command_output && span.limit() == 0)
+                })?;
+                match verified {
+                    Ok(true) => continue,
+                    Ok(false) => {}
+                    Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {}
+                    Err(error) => return Err(error.into()),
+                }
+            }
             observation.invalid_records += 1;
             observation.protocol_error = Some("native decoding gap; raw capture retained".into());
             continue;
@@ -506,12 +657,11 @@ pub fn finish(
             "native final lacks a successful exact-thread terminal turn"
         );
         let mut text = Vec::new();
-        use std::io::Read;
         File::open(dir.join("final.json"))?
-            .take(crate::read::output::MAX_RECORD_BYTES as u64 + 1)
+            .take(MAX_RECORD_BYTES as u64 + 1)
             .read_to_end(&mut text)?;
         ensure!(
-            text.len() <= crate::read::output::MAX_RECORD_BYTES,
+            text.len() <= MAX_RECORD_BYTES,
             "native final exceeds decoding limit; raw capture retained"
         );
         let text = String::from_utf8(text)?;
