@@ -107,7 +107,7 @@ For an existing local Orca plugin, set **Trusted update repository** to `rodrigo
 
 ## Source versions
 
-This collection includes jproject 0.1.3 and the native Rust jtasks v2. jtasks 2.0.2 includes the observer retry and launcher argument fixes and moves official release distribution to jskills.
+This collection includes jproject 0.1.3 and the native Rust jtasks v2. jtasks 2.0.3 makes `jtasks clean` delete a run's rows in dependency order and remove its files only after the database check, and adds `--accept-absent-output` to finish cleaning a run whose output is already gone. Official releases are distributed from jskills.
 
 ## Licenses
 
