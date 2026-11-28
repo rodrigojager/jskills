@@ -28,6 +28,15 @@ Exit code 3 means unfinished or intervention.
 
 Tell the user what stopped the run and what you decided, each time.
 
+## A task that keeps starting new attempts
+
+With an observer, the controller reviews an attempt at 1.5 times the task's `estimate_seconds`. That review stops the attempt and the commands it started (their recorded reason is "execution review requested stop"), the attempt ends as failed with "native final lacks a successful exact-thread terminal turn", and a recovery attempt starts from the checkout. Edits stay; a verification that was running does not.
+
+- A gate or a review task whose full verification takes longer than what is left of that window never finishes: each attempt starts the verification again. Read `status` for a task with several failed attempts of the same length, and `read commands` for the stopped ones.
+- The estimate of a task that is already in the run cannot be changed. What you can change is what the next attempt reads: put the rule in the plan (start the full verification once, first; recheck a fix with focused tests), compose again, and the read files change in place.
+- When one verification cannot fit in the window at all, the task cannot finish in this run. Do not let it repeat: stop your own controller and tell the user what the verification takes and what the window is.
+- The verification slows down with the machine: the same suite that takes minutes on an idle machine can take an hour while other runs share it. Look at the load before blaming the task.
+
 ## Changing the graph of a running run
 
 - `graph revise --run <id> --add-tasks <composed intent> --depends <task>=<ids> --reason "<why>" --dry-run --output <file>`; read the proposal; then the same command without `--dry-run`. It needs a live controller.
