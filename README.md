@@ -107,7 +107,7 @@ For an existing local Orca plugin, set **Trusted update repository** to `rodrigo
 
 ## Source versions
 
-This collection includes jproject 0.1.3 and the native Rust jtasks v2. jtasks 2.0.3 makes `jtasks clean` delete a run's rows in dependency order and remove its files only after the database check, and adds `--accept-absent-output` to finish cleaning a run whose output is already gone. Official releases are distributed from jskills.
+This collection includes jproject 0.1.3 and the native Rust jtasks v2. jtasks 2.0.4 lets a task reserve a path in the jproject work folder and no longer stops the controller when one task has an invalid reservation (that task alone asks for intervention), keeps a finished Codex result when only the output of a command is larger than one record, and draws the task disclosure of the dashboard and the Orca panel as an icon. jtasks 2.0.3 made `jtasks clean` delete a run's rows in dependency order and remove its files only after the database check, and added `--accept-absent-output` to finish cleaning a run whose output is already gone. Official releases are distributed from jskills.
 
 ## Licenses
 
