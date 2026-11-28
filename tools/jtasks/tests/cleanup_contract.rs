@@ -391,6 +391,143 @@ fn failed_filesystem_action_retains_database_rows_for_explicit_recovery() {
     assert!(file.is_file());
 }
 
+impl Setup {
+    /// A finished review of the attempt, with the custody proofs a cleanup requires.
+    fn review(&self, attempt: &Path) {
+        let record = fs::read(attempt.join("custody.json")).unwrap();
+        self.conn.execute("INSERT INTO execution_reviews(attempt_id,run_id,task_id,policy,state) VALUES('a-one','demo','T1','{}','completed')", []).unwrap();
+        self.conn.execute("INSERT INTO reviewer_calls(id,run_id,task_id,attempt_id,generation,state,invoked,evidence) VALUES('review-one','demo','T1','a-one',1,'completed',1,'{}')", []).unwrap();
+        let dir = self.workspace.data.join("reviews/review-one");
+        fs::create_dir_all(dir.join("snapshot")).unwrap();
+        fs::write(dir.join("custody.json"), &record).unwrap();
+        fs::write(dir.join("snapshot/custody.json"), &record).unwrap();
+    }
+    fn tables_with_rows_of(&self, run: &str) -> Vec<String> {
+        let names: Vec<String> = self
+            .conn
+            .prepare(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        let mut found = Vec::new();
+        for name in names {
+            let filter = if name == "runs" {
+                "id=?1".to_string()
+            } else if name == "reviewer_selections" {
+                "review_id IN (SELECT id FROM reviewer_calls WHERE run_id=?1)".to_string()
+            } else {
+                let columns: Vec<String> = self
+                    .conn
+                    .prepare(&format!("PRAGMA table_info(\"{name}\")"))
+                    .unwrap()
+                    .query_map([], |r| r.get(1))
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap();
+                if columns.iter().any(|c| c == "run_id") {
+                    "run_id=?1".into()
+                } else if columns.iter().any(|c| c == "attempt_id") {
+                    "attempt_id IN (SELECT id FROM attempts WHERE run_id=?1)".into()
+                } else {
+                    continue;
+                }
+            };
+            let count: i64 = self
+                .conn
+                .query_row(
+                    &format!("SELECT count(*) FROM \"{name}\" WHERE {filter}"),
+                    [run],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            if count > 0 {
+                found.push(name);
+            }
+        }
+        found
+    }
+}
+
+#[test]
+fn run_with_reviewer_selection_is_cleaned_children_first_and_leaves_no_violation() {
+    let mut s = Setup::new();
+    let attempt = s.attempt("retired", true);
+    s.review(&attempt);
+    s.conn
+        .execute(
+            "INSERT INTO reviewer_selections(review_id,selection) VALUES('review-one','{}')",
+            [],
+        )
+        .unwrap();
+    s.conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let approval = s.preview();
+    assert!(
+        approval.runs[0].blockers.is_empty(),
+        "{:?}",
+        approval.runs[0].blockers
+    );
+    let mut recording = Recording::default();
+    cleanup::execute_with(
+        &mut s.conn,
+        &s.workspace,
+        &s.guard,
+        &approval,
+        false,
+        &mut recording,
+    )
+    .unwrap();
+    assert_eq!(s.tables_with_rows_of("demo"), Vec::<String>::new());
+    assert_eq!(s.count("other"), 1);
+    let violations = s
+        .conn
+        .prepare("PRAGMA foreign_key_check")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .count();
+    assert_eq!(violations, 0);
+}
+
+#[test]
+fn rows_of_another_run_left_dangling_fail_the_cleanup_before_any_removal() {
+    let mut s = Setup::new();
+    let file = s.output();
+    let attempt = s.attempt("retired", true);
+    s.review(&attempt);
+    // Another run's review that points at the selected run's execution review: the
+    // run filter does not select it, so deleting the selected run would orphan it.
+    s.conn.execute("INSERT INTO reviewer_calls(id,run_id,task_id,attempt_id,generation,state,invoked,evidence) VALUES('review-foreign','other','T1','a-one',2,'completed',1,'{}')", []).unwrap();
+    s.conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let approval = s.preview();
+    assert!(
+        approval.runs[0].blockers.is_empty(),
+        "{:?}",
+        approval.runs[0].blockers
+    );
+    let before = s.tables_with_rows_of("demo");
+    let mut recording = Recording::default();
+    let error = cleanup::execute_with(
+        &mut s.conn,
+        &s.workspace,
+        &s.guard,
+        &approval,
+        false,
+        &mut recording,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("reviewer_calls"), "{error}");
+    assert!(error.contains("nothing was removed"), "{error}");
+    assert!(recording.paths.is_empty());
+    assert!(file.is_file() && attempt.join("ticket.md").is_file());
+    assert_eq!(s.count("demo"), 1);
+    assert_eq!(s.tables_with_rows_of("demo"), before);
+}
+
 #[test]
 fn cli_preview_is_read_only_and_requires_reviewed_inventory_for_execution() {
     let mut fixture = Fixture::new();
