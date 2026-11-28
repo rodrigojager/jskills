@@ -1,0 +1,36 @@
+# Starting and supervising a run
+
+For the agent the user asks to start a run and keep it going. A worker inside an attempt does not need this file.
+
+## Before the first `run`
+
+- Use one `jtasks` executable for everything, by its full path when it is not the one on PATH. The controller gives its own path to every worker as `JTASKS_BIN`, so workers call the same version. Never change PATH for this: other runs on the machine may use another version.
+- `validate` and `operations preview` the intent with that executable, then `import <plan.json> --run <id>`.
+- `profiles show <alias> --resolved` shows the values an alias resolves to. It does not show the native command line. When an argument must reach the harness in an exact position, check the first attempt: the worker's process is a child of the controller, and its command line is the proof.
+
+## Where the controller lives
+
+- `run --run <id>` is a foreground process that must outlive any single tool call of yours. Start it as its own process, detached from your shell, with its output sent to files in the workspace's scratch folder (in a jproject container, `_work/00-tmp/`), and keep its process identifier.
+- Do not poll it. Wait for that process to exit, with a long fallback.
+- Never stop or signal a `jtasks` process you did not start.
+
+## When the controller exits
+
+Exit code 3 means unfinished or intervention.
+
+1. `status --run <id>`: the counts by state. For each task that is `blocked`, `failed` or `retry_exhausted`, read the `outcome` and the `summary` of its last attempt.
+2. `decisions list --run <id>`: the records of those tasks, and every record whose deviation is not "none" since the last time you looked. A deliverable dropped in a deviation is yours to notice: the controller does not flag it. Both commands return one page of at most 100 records; a larger run also keeps `runs/<id>/decisions.md` in its data folder.
+3. Decide what the stop needs:
+   - **The plan was wrong or unclear.** Correct the plan file, compose again so that the read files change (the stored tickets point to them by path), and `retry --run <id> --reason "<what changed and what to do>" <task>`. The next attempt reads the reason as the operator's note.
+   - **Something only the user can decide.** Ask the user. Do not answer in their name.
+   - **A fault of the environment.** Fix it, then `retry` with what was fixed.
+4. `run --run <id>` again, detached as before. A stopped controller is continued only by an explicit `run`.
+
+Tell the user what stopped the run and what you decided, each time.
+
+## Changing the graph of a running run
+
+- `graph revise --run <id> --add-tasks <composed intent> --depends <task>=<ids> --reason "<why>" --dry-run --output <file>`; read the proposal; then the same command without `--dry-run`. It needs a live controller.
+- Only a pending task can have its dependencies replaced. When the task you wanted to hold has already started, make the new task depend on it, and make the tasks that follow it wait for the new one.
+- A new task maps only to requirement IDs the run does not have yet.
+- A revision that changes the consumers of a prerequisite operation invalidates that operation, and the controller runs it again. Expect the prerequisite to repeat when the new task belongs to a group it serves.

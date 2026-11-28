@@ -7,6 +7,8 @@ description: Execute or continue an authorized independent jtasks run, or work i
 
 Use the independent Rust CLI. The foreground controller is the sole scheduler and runtime writer for the checkout. For an already authorized imported run, `jtasks run --run <id>` starts or continues it. Inspect `jtasks status --run <id>` and `jtasks operations status --run <id>` for task and verification results. `jtasks stop --run <id>` asks that controller to retire owned processes. A stopped controller is continued by another explicit `run`, never a chat wake/keepalive loop.
 
+When the user asks you to start a run and stay responsible for it, read [references/supervising.md](references/supervising.md): where the controller lives, what to read when it stops, and how a plan is corrected while the run goes on.
+
 Inside a controller-assigned attempt, read the file at `JTASKS_TICKET_PATH`, applicable workspace rules and the effective profile. Inspect existing edits and reacquired resources before acting. Keep work within the assigned requirements/limits; do not create worktrees, move patches, mutate runtime state, manage a second task attempt, or commit/publish unless that action is explicitly part of the authorized plan. Native helpers are harness-managed, unobserved and not counted by jtasks.
 
 Honor this plan's selected operation schedule. Prefer managed commands for deliberate build/test/container/packaging work and agent-selected repairs; the controller selects only the initial declared operation. Do not turn a small judgment task into a broad test battery or omit an actual prerequisite. Read [references/execution.md](references/execution.md) when starting a command, handling an obstacle or submitting completion.
