@@ -11,6 +11,10 @@ pub enum Identity {
         checkout: String,
         segments: Vec<String>,
     },
+    WorkPath {
+        checkout: String,
+        segments: Vec<String>,
+    },
     Named {
         scope: Scope,
         namespace: String,
@@ -40,70 +44,77 @@ fn normalize(text: &str) -> String {
     }
 }
 
+fn resolve_path(root: &Path, value: &Path) -> Result<String> {
+    ensure!(
+        !value.to_string_lossy().contains(['*', '?', '[', ']']),
+        "explicit file/directory scopes required; globs are unsupported"
+    );
+    let mut normalized = PathBuf::new();
+    for component in root.join(value).components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => ensure!(normalized.pop(), "path escapes root"),
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    // Resolve existing ancestors (including symlinks) even for a new file.
+    let mut ancestor = normalized.as_path();
+    let mut suffix = Vec::new();
+    while !ancestor.exists() {
+        suffix.push(
+            ancestor
+                .file_name()
+                .context("cannot resolve path ancestor")?,
+        );
+        ancestor = ancestor.parent().context("cannot resolve path ancestor")?;
+    }
+    let mut resolved = std::fs::canonicalize(ancestor)?;
+    for part in suffix.into_iter().rev() {
+        resolved.push(part);
+    }
+    Ok(normalize(&resolved.to_string_lossy()))
+}
+
+fn relative_segments(root: &str, path: &str) -> Option<Vec<String>> {
+    if path == root {
+        return Some(Vec::new());
+    }
+    let relative = path.strip_prefix(root)?.strip_prefix('/')?;
+    Some(relative.split('/').map(str::to_owned).collect())
+}
+
 impl Identity {
     pub fn path(checkout: &Path, value: &Path) -> Result<Self> {
-        ensure!(
-            !value.to_string_lossy().contains(['*', '?', '[', ']']),
-            "explicit file/directory scopes required; globs are unsupported"
-        );
         let checkout = std::fs::canonicalize(checkout)?;
-        let candidate = if value.is_absolute() {
-            value.to_path_buf()
-        } else {
-            checkout.join(value)
-        };
-        let mut normalized = PathBuf::new();
-        for component in candidate.components() {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    ensure!(normalized.pop(), "path escapes root");
-                }
-                other => normalized.push(other.as_os_str()),
-            }
+        let checkout_key = normalize(&checkout.to_string_lossy());
+        let resolved = resolve_path(&checkout, value)?;
+        if let Some(segments) = relative_segments(&checkout_key, &resolved) {
+            return Ok(Self::Path {
+                checkout: checkout_key,
+                segments,
+            });
         }
-        // Resolve existing ancestors (including symlinks) even for a new file.
-        let mut ancestor = normalized.as_path();
-        let mut suffix = Vec::new();
-        while !ancestor.exists() {
-            suffix.push(
-                ancestor
-                    .file_name()
-                    .context("cannot resolve path ancestor")?
-                    .to_os_string(),
-            );
-            ancestor = ancestor.parent().context("cannot resolve path ancestor")?;
+        if let Some(work) = crate::storage::jproject_work_root(&checkout)
+            && let Some(segments) =
+                relative_segments(&normalize(&work.to_string_lossy()), &resolved)
+        {
+            return Ok(Self::WorkPath {
+                checkout: checkout_key,
+                segments,
+            });
         }
-        let mut resolved = std::fs::canonicalize(ancestor)?;
-        for part in suffix.into_iter().rev() {
-            resolved.push(part);
-        }
-        let mut lexical = PathBuf::new();
-        for component in resolved.components() {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    ensure!(lexical.pop(), "path escapes root");
-                }
-                other => lexical.push(other.as_os_str()),
-            }
-        }
-        let root_key = checkout_key(&checkout)?;
-        let resolved_key = normalize(&lexical.to_string_lossy());
-        let relative = resolved_key
-            .strip_prefix(&root_key)
-            .context("path is outside checkout")?;
-        ensure!(
-            relative.is_empty() || relative.starts_with('/'),
-            "path is outside checkout"
-        );
-        let segments = relative
-            .split('/')
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect();
-        Ok(Self::Path {
-            checkout: root_key,
+        anyhow::bail!("path is outside checkout and jproject work directory")
+    }
+
+    pub(crate) fn work_path(checkout: &Path, value: &Path) -> Result<Self> {
+        let checkout = std::fs::canonicalize(checkout)?;
+        let work = crate::storage::jproject_work_root(&checkout)
+            .context("checkout has no jproject work directory")?;
+        let resolved = resolve_path(&work, value)?;
+        let segments = relative_segments(&normalize(&work.to_string_lossy()), &resolved)
+            .context("path is outside jproject work directory")?;
+        Ok(Self::WorkPath {
+            checkout: normalize(&checkout.to_string_lossy()),
             segments,
         })
     }
@@ -143,6 +154,16 @@ impl Identity {
                     segments: x,
                 },
                 Self::Path {
+                    checkout: b,
+                    segments: y,
+                },
+            )
+            | (
+                Self::WorkPath {
+                    checkout: a,
+                    segments: x,
+                },
+                Self::WorkPath {
                     checkout: b,
                     segments: y,
                 },

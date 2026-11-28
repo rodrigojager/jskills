@@ -7,7 +7,7 @@ use crate::{
     },
     storage::{Store, Workspace},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -38,7 +38,7 @@ impl Default for Scheduling {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Requirements {
-    /// `path:src/file`, `namespace/name`, or `shared:host/environment:namespace/name`.
+    /// Explicit checkout or jproject work paths, checkout-local names, or shared names.
     pub resources: Vec<String>,
     pub enabled: bool,
     /// Eligibility supplied by the task-lineage allowance policy, never a new retry budget.
@@ -130,7 +130,8 @@ pub fn resources(workspace: &Workspace, values: &[String]) -> Result<Vec<Resourc
         .iter()
         .map(|value| {
             let identity = if let Some(path) = value.strip_prefix("path:") {
-                Identity::path(&workspace.checkout, Path::new(path))?
+                Identity::path(&workspace.checkout, Path::new(path))
+                    .with_context(|| format!("invalid reservation {value:?}"))?
             } else {
                 let (scope, namespace, name) = named_parts(value)?;
                 Identity::named(&workspace.checkout, scope, namespace, name)?
@@ -157,7 +158,16 @@ pub fn reserve(
     values: &[String],
     request: &str,
 ) -> Result<bool> {
-    if values.is_empty() {
+    reserve_resources(workspace, owner, resources(workspace, values)?, request)
+}
+
+fn reserve_resources(
+    workspace: &Workspace,
+    owner: Owner,
+    resources: Vec<Resource>,
+    request: &str,
+) -> Result<bool> {
+    if resources.is_empty() {
         return Ok(true);
     }
     match registry::apply(
@@ -170,7 +180,7 @@ pub fn reserve(
             operation: Action::Reserve {
                 owner,
                 observation: Observation::Active,
-                resources: resources(workspace, values)?,
+                resources,
             },
         },
     ) {
@@ -285,20 +295,27 @@ pub fn next(
             }
         }
         // Configuration failures stop this task before reserving any resource.
-        if let Err(error) =
-            crate::domain::profiles::resolve(workspace, &task, &plan.profile_defaults)
+        let resources = match crate::domain::profiles::resolve(
+            workspace,
+            &task,
+            &plan.profile_defaults,
+        )
+        .and_then(|_| resources(workspace, &task.admission.resources))
         {
-            store.conn.execute(
-                "UPDATE tasks SET state='needs_intervention' WHERE run_id=?1 AND id=?2",
-                [run, id],
-            )?;
-            store.conn.execute("INSERT INTO journal(run_id,task_id,event,detail) VALUES(?1,?2,'configuration_rejected',?3)", [run,id,&error.to_string()])?;
-            continue;
-        }
-        if reserve(
+            Ok(resources) => resources,
+            Err(error) => {
+                store.conn.execute(
+                    "UPDATE tasks SET state='needs_intervention' WHERE run_id=?1 AND id=?2",
+                    [run, id],
+                )?;
+                store.conn.execute("INSERT INTO journal(run_id,task_id,event,detail) VALUES(?1,?2,'configuration_rejected',?3)", [run,id,&format!("{error:#}")])?;
+                continue;
+            }
+        };
+        if reserve_resources(
             workspace,
             owner(workspace, run, id, attempt),
-            &task.admission.resources,
+            resources,
             &format!("task-{attempt}"),
         )? {
             return Ok(Some(task));

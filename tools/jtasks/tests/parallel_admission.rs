@@ -74,6 +74,89 @@ fn db(f: &Fixture) -> rusqlite::Connection {
 }
 
 #[test]
+fn jproject_work_paths_are_reserved_after_dependencies_and_external_paths_stay_blocked() {
+    let container = Fixture::new();
+    let work = container.root.join("_work");
+    fs::create_dir_all(work.join("tools")).unwrap();
+    fs::write(
+        work.join("WORKSPACE.md"),
+        "---\njproject: 1\nproduct_dir: product\n---\n",
+    )
+    .unwrap();
+    let secrets = container.root.join("_secrets");
+    fs::create_dir_all(&secrets).unwrap();
+    let product = container.root.join("product");
+    assert!(
+        std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .arg(&product)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let f = Fixture {
+        root: product,
+        data: container.data,
+    };
+
+    let workspace = jtasks::storage::Workspace::resolve(&f.root, Some(&f.data)).unwrap();
+    let path = "path:../_work/tools/artifact.py";
+    let absolute = format!("path:{}", work.join("tools/artifact.py").display());
+    let identity = |value: &str| {
+        jtasks::controller::admission::resources(&workspace, &[value.into()])
+            .unwrap()
+            .remove(0)
+            .identity
+    };
+    let file = identity(path);
+    assert_eq!(file, identity(&absolute));
+    assert!(file.overlaps(&identity("path:../_work/tools")));
+    assert!(!file.overlaps(&identity("path:tools")));
+
+    let mut report = worker("B", &[path], 0);
+    report["depends_on"] = json!(["A"]);
+    import(
+        &f,
+        json!([
+            worker("A", &[], 0),
+            report,
+            worker("C", &["path:../_secrets/credentials"], 0),
+            worker("D", &["path:../_work-prefix/another"], 0),
+        ]),
+        json!([]),
+        1,
+        1,
+    );
+    let output = f.call(&["run", "--run", "demo"]);
+    assert_eq!(
+        output.status.code(),
+        Some(3),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let states = f.snapshot()["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|task| {
+            (
+                task["id"].as_str().unwrap().to_string(),
+                task["state"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(states["A"], "completed");
+    assert_eq!(states["B"], "completed");
+    assert_eq!(states["C"], "needs_intervention");
+    assert_eq!(states["D"], "needs_intervention");
+    assert!(
+        jtasks::resources::registry::list(&f.data.join("advisory.sqlite3"))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn resource_conflict_is_skipped_without_partial_holds_or_consuming_coding_capacity() {
     let f = Fixture::new();
     import(

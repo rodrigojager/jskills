@@ -166,8 +166,10 @@ pub fn apply(path: &Path, request: &Request) -> Result<Receipt> {
             resources.sort();
             resources.dedup();
             for resource in resources.iter_mut() {
+                let is_work_path = matches!(resource.identity, Identity::WorkPath { .. });
                 match &mut resource.identity {
-                    Identity::Path { checkout, segments } => {
+                    Identity::Path { checkout, segments }
+                    | Identity::WorkPath { checkout, segments } => {
                         ensure!(
                             !checkout.is_empty()
                                 && segments.iter().all(|s| !s.is_empty()
@@ -180,10 +182,18 @@ pub fn apply(path: &Path, request: &Request) -> Result<Receipt> {
                             super::identity::checkout_key(Path::new(checkout))? == owner.checkout,
                             "path resource belongs to another checkout"
                         );
-                        resource.identity = Identity::path(
-                            Path::new(&owner.checkout),
-                            &segments.iter().collect::<std::path::PathBuf>(),
-                        )?;
+                        let checkout = Path::new(&owner.checkout);
+                        let path = segments.iter().collect::<std::path::PathBuf>();
+                        resource.identity = if is_work_path {
+                            Identity::work_path(checkout, &path)?
+                        } else {
+                            let identity = Identity::path(checkout, &path)?;
+                            ensure!(
+                                matches!(identity, Identity::Path { .. }),
+                                "path resource moved outside checkout"
+                            );
+                            identity
+                        };
                     }
                     Identity::Named {
                         scope,

@@ -23,12 +23,7 @@ pub struct Workspace {
 impl Workspace {
     pub fn resolve(start: &Path, data_override: Option<&Path>) -> Result<Self> {
         let start = fs::canonicalize(start).context("cannot resolve workspace root")?;
-        let container = start.ancestors().find_map(|root| {
-            let text = fs::read_to_string(root.join("_work/WORKSPACE.md")).ok()?;
-            let fields = front_matter(&text);
-            (fields.get("jproject").map(String::as_str) == Some("1"))
-                .then(|| (root.to_path_buf(), fields))
-        });
+        let container = find_jproject(&start);
         let candidate = match &container {
             Some((root, fields)) if !start.join(".git").exists() => root.join(
                 fields
@@ -80,6 +75,35 @@ impl Workspace {
     pub fn database(&self) -> PathBuf {
         self.data.join("state.sqlite3")
     }
+}
+
+fn find_jproject(start: &Path) -> Option<(PathBuf, HashMap<String, String>)> {
+    start.ancestors().find_map(|root| {
+        let text = fs::read_to_string(root.join("_work/WORKSPACE.md")).ok()?;
+        let fields = front_matter(&text);
+        (fields.get("jproject").map(String::as_str) == Some("1"))
+            .then(|| (root.to_path_buf(), fields))
+    })
+}
+
+/// Paths outside the Git checkout may be reserved only in its declared work folder.
+pub(crate) fn jproject_work_root(checkout: &Path) -> Option<PathBuf> {
+    let (root, fields) = find_jproject(checkout)?;
+    let product = root.join(fields.get("product_dir").map_or("product", String::as_str));
+    if fs::canonicalize(product).ok()? != checkout {
+        return None;
+    }
+    let work = root.join(fields.get("work_dir").map_or("_work", String::as_str));
+    let work = fs::canonicalize(work).ok()?;
+    let secrets = root.join(fields.get("secrets_dir").map_or("_secrets", String::as_str));
+    let secrets = fs::canonicalize(&secrets).unwrap_or(secrets);
+    (work != root
+        && work.starts_with(root)
+        && !work.starts_with(checkout)
+        && !checkout.starts_with(&work)
+        && !work.starts_with(&secrets)
+        && !secrets.starts_with(&work))
+    .then_some(work)
 }
 
 // The narrow front-matter convention follows legacy workspace.ts, without
