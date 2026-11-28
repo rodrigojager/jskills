@@ -9,7 +9,7 @@ import json, os, subprocess, sys
 from pathlib import Path
 mode=sys.argv[1]
 args=sys.argv[2:]
-prompt=sys.stdin.read()
+prompt=sys.stdin.buffer.read().decode('utf-8')
 Path('seen.json').write_text(json.dumps({'args':args,'prompt':prompt,'cwd':os.getcwd(),'ticket':os.environ.get('JTASKS_TICKET_PATH'),'data_dir':os.environ.get('JTASKS_DATA_DIR')}))
 schema=json.loads(Path(args[args.index('--output-schema')+1]).read_text())
 final=Path(args[args.index('--output-last-message')+1])
@@ -22,6 +22,29 @@ emit({'type':'thread.started','thread_id':'exact-thread-123'})
 emit({'type':'turn.started'})
 emit({'type':'future.event','raw':{'unknown':'preserved'}})
 emit({'type':'item.completed','item':{'type':'command_execution','aggregated_output':json.dumps(result)}})
+if mode=='oversized-command' or mode.startswith('command-with-'):
+    item={'type':'command_execution','id':'item_0','command':'test command','aggregated_output':'Japanese: 日本語; escape: \\"\n','exit_code':0,'status':'completed'}
+    event={'type':'item.completed','item':item}
+    item['aggregated_output']+='x'*(93655-len(json.dumps(event,ensure_ascii=False).encode())-1)
+    emit(event)
+if mode=='large-command':
+    os.write(1,b'{"item":{"aggregated_output":"'+b'x'*(4*1024*1024)+b'\\ud83d\\ude00","type":"command_execution"},"type":"item.completed"}\n')
+if mode.startswith('oversized-') and mode!='oversized-command':
+    padding=b'x'*93655
+    if mode=='oversized-control':
+        os.write(1,b'{"type":"future.control","item":{"type":"command_execution","aggregated_output":"'+padding+b'"}}\n')
+    elif mode=='oversized-array':
+        os.write(1,b'["item.completed",{"type":"command_execution","aggregated_output":"'+padding+b'"}]\n')
+    else:
+        prefix=b'{"type":"item.completed","item":{"type":"command_execution","aggregated_output":"'
+        tail={
+            'oversized-invalid-escape':b'\\ud800"}}\n',
+            'oversized-invalid-utf8':b'\xff"}}\n',
+            'oversized-invalid-json':b'"} trailing}\n',
+            'oversized-duplicate-type':b'"},"type":"turn.failed"}\n',
+            'oversized-incomplete':b'"}}',
+        }[mode]
+        if mode!='oversized-incomplete': os.write(1,prefix+padding+tail)
 if mode in ('same','conflict','client-prose'):
     summary=result['summary'] if mode=='same' else 'conflicting client result'
     subprocess.run([os.environ['JTASKS_BIN'],'result','--receipt','scoped-receipt','--outcome','completed','--summary',summary],check=True,stdout=subprocess.DEVNULL)
@@ -30,9 +53,12 @@ if mode=='client':
 elif mode!='helper':
     text='ordinary prose' if mode in ('prose','client-prose') else json.dumps(result)
     emit({'type':'item.completed','item':{'type':'agent_message','text':text}})
-    final.write_text(text)
-if mode!='noterminal': emit({'type':'turn.completed','usage':{}})
+    final.write_text(text if mode!='command-with-final-mismatch' else '{}')
+if mode not in ('noterminal','command-with-missing-terminal'): emit({'type':'turn.completed','usage':{}})
+if mode=='command-with-error': emit({'type':'error','message':'synthetic error'})
+if mode=='command-with-thread-mismatch': emit({'type':'thread.started','thread_id':'unexpected-thread'})
 if mode=='partial': os.write(1,b'{"unfinished":')
+if mode=='oversized-incomplete': os.write(1,prefix+padding+tail)
 os.write(2,b'available diagnostic bytes\n')
 "#;
 
@@ -130,6 +156,85 @@ fn public_cli_launches_codex_with_safe_prompt_exact_identity_and_raw_capture() {
             .contains("unknown")
     );
 }
+#[test]
+fn oversized_command_output_preserves_native_result_and_decode_gap() {
+    for mode in ["oversized-command", "large-command"] {
+        let f = setup(mode);
+        let status = run(&f);
+        let path = dir(&f, &status);
+        let observation: Value =
+            serde_json::from_slice(&fs::read(path.join("codex-observation.json")).unwrap())
+                .unwrap();
+        assert_eq!(status["complete"], true, "{mode}: {observation}");
+        assert!(observation["protocol_error"].is_null());
+        assert_eq!(observation["invalid_records"], 0);
+        let stdout = fs::read(path.join("stdout.log")).unwrap();
+        let gaps = observation["decoding"]["gaps"].as_array().unwrap();
+        assert_eq!(gaps.len(), 1);
+        let gap = &gaps[0];
+        let (start, end) = (gap["start"].as_u64().unwrap(), gap["end"].as_u64().unwrap());
+        assert_eq!(gap["reason"], "oversized_record");
+        let raw = &stdout[start as usize..end as usize];
+        if mode == "oversized-command" {
+            assert_eq!(raw.len(), 93655);
+        } else {
+            assert!(raw.len() > 4 * 1024 * 1024);
+        }
+        assert_eq!(raw.last(), Some(&b'\n'));
+        let event: Value = serde_json::from_slice(raw).unwrap();
+        assert_eq!(event["item"]["type"], "command_execution");
+        assert_eq!(observation["decoding"]["scanned_bytes"], stdout.len());
+    }
+}
+
+#[test]
+fn malformed_or_unrecognized_oversized_records_block_native_result() {
+    for mode in [
+        "oversized-control",
+        "oversized-array",
+        "oversized-invalid-escape",
+        "oversized-invalid-utf8",
+        "oversized-invalid-json",
+        "oversized-duplicate-type",
+        "oversized-incomplete",
+    ] {
+        let f = setup(mode);
+        let status = run(&f);
+        let path = dir(&f, &status);
+        let observation: Value =
+            serde_json::from_slice(&fs::read(path.join("codex-observation.json")).unwrap())
+                .unwrap();
+        assert_eq!(status["complete"], false, "{mode}: {status}");
+        assert_eq!(observation["completed_turn"], true, "{mode}: {observation}");
+        assert!(observation["protocol_error"].is_string(), "{mode}");
+        assert_eq!(observation["invalid_records"], 1, "{mode}: {observation}");
+    }
+}
+
+#[test]
+fn oversized_command_output_does_not_override_native_result_checks() {
+    for mode in [
+        "command-with-error",
+        "command-with-thread-mismatch",
+        "command-with-final-mismatch",
+        "command-with-missing-terminal",
+    ] {
+        let f = setup(mode);
+        let status = run(&f);
+        let path = dir(&f, &status);
+        let observation: Value =
+            serde_json::from_slice(&fs::read(path.join("codex-observation.json")).unwrap())
+                .unwrap();
+        assert_eq!(status["complete"], false, "{mode}: {status}");
+        assert!(observation["protocol_error"].is_string(), "{mode}");
+        assert_eq!(observation["invalid_records"], 0, "{mode}: {observation}");
+        assert_eq!(
+            observation["decoding"]["gaps"][0]["reason"], "oversized_record",
+            "{mode}"
+        );
+    }
+}
+
 #[test]
 fn incomplete_tail_retains_raw_bytes_and_rejects_native_acceptance() {
     let f = setup("partial");
