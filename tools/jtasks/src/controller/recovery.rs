@@ -198,12 +198,20 @@ pub fn configure(conn: &Connection, run: &str, task: &mut Task) -> Result<()> {
     if kind == "initial" {
         return Ok(());
     }
+    let native = match &task.executor {
+        Executor::Codex { .. } => "codex",
+        Executor::Claude { .. } => "claude",
+        Executor::OpenCode { .. } => "opencode",
+        _ => return Ok(()),
+    };
     let resume = if kind == "infrastructure" {
-        // Shared allowance never confers another task's native session identity.
+        // Shared allowance never confers another task's native session identity,
+        // and a session is native to the adapter that recorded it: after an
+        // executor change the replacement starts a fresh session.
         previous.filter(|id| {
             conn.query_row(
-                "SELECT task_id=?2 FROM attempts WHERE id=?1",
-                [id, &task.id],
+                "SELECT task_id=?2 AND json_extract(effective_profile,'$.values.recovery_executor.kind') IS ?3 FROM attempts WHERE id=?1",
+                [id, &task.id, native],
                 |r| r.get::<_, bool>(0),
             )
             .unwrap_or(false)

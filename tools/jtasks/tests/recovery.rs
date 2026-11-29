@@ -202,6 +202,46 @@ fn synthetic() -> (Fixture, jtasks::storage::Workspace, jtasks::storage::Store) 
     (f, workspace, store)
 }
 #[test]
+fn infrastructure_recovery_resumes_only_a_session_of_the_same_executor_kind() {
+    let (_f, _workspace, store) = synthetic();
+    let profile = json!({"values":{"recovery_executor":{"kind":"codex","executable":"codex"}}});
+    store
+        .conn
+        .execute(
+            "INSERT INTO attempts(id,run_id,task_id,state,effective_profile) VALUES('previous','demo','A','retired',?1)",
+            [profile.to_string()],
+        )
+        .unwrap();
+    store
+        .conn
+        .execute(
+            "UPDATE recovery_lineages SET next_kind='infrastructure',resume_attempt='previous' WHERE run_id='demo' AND task_id='A'",
+            [],
+        )
+        .unwrap();
+    let resume = |kind: &str| {
+        let mut executor = json!({"kind":kind});
+        if kind == "opencode" {
+            executor["provider"] = json!("synthetic");
+            executor["model"] = json!("synthetic/model");
+        }
+        let mut task: jtasks::domain::types::Task =
+            serde_json::from_value(json!({"id":"A","title":"Fixture A","executor":executor}))
+                .unwrap();
+        jtasks::controller::recovery::configure(&store.conn, "demo", &mut task).unwrap();
+        match task.executor {
+            jtasks::domain::types::Executor::Codex { config } => config.resume_attempt,
+            jtasks::domain::types::Executor::Claude { config } => config.resume_attempt,
+            jtasks::domain::types::Executor::OpenCode { config } => config.resume_attempt,
+            other => panic!("unexpected executor {other:?}"),
+        }
+    };
+    // The previous Codex attempt has no Claude or OpenCode session to resume.
+    assert_eq!(resume("codex").as_deref(), Some("previous"));
+    assert_eq!(resume("claude"), None);
+    assert_eq!(resume("opencode"), None);
+}
+#[test]
 fn uncertain_launch_retains_reservation_and_blocks_duplicate_admission() {
     let (_f, workspace, mut store) = synthetic();
     store.intent("demo", "A", "uncertain").unwrap();

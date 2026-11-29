@@ -310,7 +310,7 @@ fn exact_same_task_resume_and_restricted_flags_are_explicit() {
     rusqlite::Connection::open(f.data.join("state.sqlite3"))
         .unwrap()
         .execute(
-            "INSERT INTO attempts(id,run_id,task_id,state) VALUES('prior','demo','T01','retired')",
+            "INSERT INTO attempts(id,run_id,task_id,state,effective_profile) VALUES('prior','demo','T01','retired',json_object('values',json_object('recovery_executor',json_object('kind','codex'))))",
             [],
         )
         .unwrap();

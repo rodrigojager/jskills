@@ -232,7 +232,7 @@ fn prior(f: &Fixture, task: &str, session: &str) {
         "step_finishes":0,"activity_records":0,"unknown_records":0,"invalid_records":0,"protocol_error":null,"failure_class":"transient_service_or_connection","result_source":null,"raw_stdout":"stdout.log","raw_stderr":"stderr.log"})).unwrap()).unwrap();
     let conn = rusqlite::Connection::open(f.data.join("state.sqlite3")).unwrap();
     conn.execute(
-        "INSERT INTO attempts(id,run_id,task_id,state) VALUES('prior','demo','T01','retired')",
+        "INSERT INTO attempts(id,run_id,task_id,state,effective_profile) VALUES('prior','demo','T01','retired',json_object('values',json_object('recovery_executor',json_object('kind','opencode'))))",
         [],
     )
     .unwrap();

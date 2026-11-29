@@ -325,7 +325,7 @@ fn resume_requires_exact_retired_same_task_session_and_restricted_mode() {
     fs::write(prior.join("claude-observation.json"),serde_json::to_vec(&json!({"task_id":"T01","attempt_id":"prior","session_id":session,"completed_turn":false,"protocol_error":null,"unknown_records":0,"invalid_records":0,"activity_records":0,"raw_stdout":"stdout.log","raw_stderr":"stderr.log","failure_class":"transient_service_or_connection","native_model":null,"native_permissions":null,"result_source":null})).unwrap()).unwrap();
     let conn = rusqlite::Connection::open(f.data.join("state.sqlite3")).unwrap();
     conn.execute(
-        "INSERT INTO attempts(id,run_id,task_id,state) VALUES('prior','demo','T01','retired')",
+        "INSERT INTO attempts(id,run_id,task_id,state,effective_profile) VALUES('prior','demo','T01','retired',json_object('values',json_object('recovery_executor',json_object('kind','claude'))))",
         [],
     )
     .unwrap();
