@@ -165,6 +165,8 @@ Choose completion and task/group/final/none/mixed operation placement for each p
 
 The controller selects only authored initial checks. The worker chooses repairs through the same managed service and explicitly reports matching original rechecks with `operations repair-begin` / `repair-finish`; arbitrary successful commands do not replace a required check. Task-lineage retry allowances persist across attempts, graph changes, operation IDs and controller restarts.
 
+When a check failed because of the environment (timeouts on a saturated machine, a lost network) and nothing needs repairing, the operator runs `operations rerun --run <id> --operation <op> --reason "<why>"`. It requeues the failed operation's original invocation under a fresh command request, and its blocked dependents become pending as a consequence. It charges one infrastructure retry of the responsible task's shared allowance (never a work retry), launches no worker, keeps the failed command in the history and journals the reason. The next `jtasks run` executes it (a live controller of that run does at once). It is refused for running, repairing and passed operations, while the controller holds one of the operation's commands, inside a worker attempt, and when the infrastructure allowance is exhausted. `operations status` lists each rerun under the operation's `repair.reruns`. Replay a lost receipt with the same `--request-id`.
+
 General operation freshness uses the authored `revision` and explicit `operations inputs-changed` receipts. General input paths are not automatically fingerprinted. Declared checkpoint scopes alone capture exact bytes at admission of their matching initial check or repair recheck, bound to command and revision.
 
 ## Explicit Git checkpoints

@@ -64,6 +64,12 @@ pub enum Action {
         inputs: Vec<String>,
         reason: String,
     },
+    OperationRerun {
+        run: String,
+        operation: String,
+        reason: String,
+        request_id: String,
+    },
     Shutdown,
 }
 #[derive(Debug, Serialize, Deserialize)]
@@ -242,6 +248,24 @@ impl Service {
                 &inputs,
                 &reason,
             ),
+            Action::OperationRerun {
+                run,
+                operation,
+                reason,
+                request_id,
+            } => {
+                // Only the run's own live controller executes it at once.
+                let active = self.run.as_deref() == Some(run.as_str());
+                super::operation_repair::rerun(
+                    &self.workspace,
+                    store,
+                    &run,
+                    &operation,
+                    &reason,
+                    &request_id,
+                    active,
+                )
+            }
             Action::Status { id } => status(store, &self.data, &id),
             Action::Output {
                 id,

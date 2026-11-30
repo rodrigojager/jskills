@@ -483,3 +483,191 @@ fn ambiguous_declared_inputs_are_rejected_before_runtime_or_selective_invalidati
     assert_eq!(f.snapshot()["operations"][0]["state"], "passed");
     shutdown(&f, &mut server);
 }
+
+fn rerun(f: &Fixture, op: &str, request: &str, reason: &str) -> Value {
+    call(
+        f,
+        &[
+            "operations",
+            "rerun",
+            "--run",
+            "demo",
+            "--operation",
+            op,
+            "--reason",
+            reason,
+            "--request-id",
+            request,
+        ],
+    )
+}
+fn rerun_args<'a>(op: &'a str, request: &'a str) -> [&'a str; 10] {
+    [
+        "operations",
+        "rerun",
+        "--run",
+        "demo",
+        "--operation",
+        op,
+        "--reason",
+        "machine was saturated",
+        "--request-id",
+        request,
+    ]
+}
+fn ready(f: &Fixture) {
+    fs::write(f.root.join("ready.flag"), "ready").unwrap();
+}
+
+#[test]
+fn environmental_rerun_charges_infrastructure_requeues_and_unblocks_dependents() {
+    let f = Fixture::new();
+    let mut dependent = check("downstream", "generated/", false);
+    dependent["depends_on"] = json!([{"kind":"operation","id":"check"}]);
+    import(&f, json!([check("check", "src/", true), dependent]));
+    assert_eq!(f.call(&["run", "--run", "demo"]).status.code(), Some(3));
+    let before = f.snapshot();
+    assert_eq!(before["operations"][0]["state"], "failed");
+    assert_eq!(before["operations"][1]["state"], "blocked");
+    let failed_command = before["operations"][0]["command_id"].clone();
+    let ledger = before["operations"][0]["repair"]["shared_ledger"].clone();
+    refused(
+        &f,
+        &rerun_args("downstream", "dependent-alone"),
+        "only a failed operation",
+    );
+    ready(&f);
+    let receipt = rerun(&f, "check", "env-rerun", "spawnSync ETIMEDOUT at 100% CPU");
+    assert_eq!(receipt["charged"], "infrastructure");
+    assert_eq!(receipt["task"], "A");
+    assert_eq!(receipt["unblocked"], json!(["downstream"]));
+    assert_eq!(receipt["status"], "requires_foreground_resume");
+    assert_eq!(receipt["previous_command_id"], failed_command);
+    assert_eq!(receipt["previous_exit_code"], 7);
+    assert_eq!(receipt["history_preserved"], true);
+    assert_eq!(receipt["duplicate"], false);
+    assert_eq!(receipt["shared_ledger"]["work"], ledger["work"]);
+    assert_eq!(
+        receipt["shared_ledger"]["infrastructure"],
+        ledger["infrastructure"].as_u64().unwrap() + 1
+    );
+    let requeued = f.snapshot();
+    assert_eq!(requeued["operations"][0]["state"], "pending");
+    assert_eq!(requeued["operations"][0]["command_id"], Value::Null);
+    assert_eq!(requeued["operations"][1]["state"], "pending");
+    let repair = &requeued["operations"][0]["repair"];
+    assert_eq!(repair["infrastructure_reruns_charged"], 1);
+    assert_eq!(repair["work_stages_charged"], 0);
+    assert_eq!(
+        repair["reruns"][0]["reason"],
+        "spawnSync ETIMEDOUT at 100% CPU"
+    );
+    assert_eq!(repair["commands"].as_array().unwrap().len(), 1);
+    // The same request replays its receipt without charging again.
+    let replay = rerun(&f, "check", "env-rerun", "spawnSync ETIMEDOUT at 100% CPU");
+    assert_eq!(replay["duplicate"], true);
+    assert_eq!(replay["rerun_request_id"], receipt["rerun_request_id"]);
+    refused(
+        &f,
+        &rerun_args("check", "env-rerun"),
+        "conflicting operation rerun request id",
+    );
+    assert_eq!(
+        f.snapshot()["operations"][0]["repair"]["shared_ledger"],
+        receipt["shared_ledger"]
+    );
+    // The next explicit run executes the original invocation, then its dependent.
+    assert!(f.call(&["run", "--run", "demo"]).status.success());
+    let after = f.snapshot();
+    assert_eq!(after["operations"][0]["state"], "passed");
+    assert_eq!(after["operations"][1]["state"], "passed");
+    assert_ne!(after["operations"][0]["command_id"], failed_command);
+    let commands = after["operations"][0]["repair"]["commands"]
+        .as_array()
+        .unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0]["command_id"], failed_command);
+    assert_eq!(commands[0]["exit_code"], 7);
+    assert_eq!(commands[1]["exit_code"], 0);
+    assert_eq!(
+        after["operations"][0]["repair"]["reruns"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        after["tasks"][0]["attempts"],
+        before["tasks"][0]["attempts"]
+    );
+    assert_eq!(
+        after["operations"][0]["repair"]["shared_ledger"],
+        receipt["shared_ledger"]
+    );
+    refused(&f, &rerun_args("check", "after-pass"), "already passed");
+}
+
+#[test]
+fn rerun_refuses_worker_scope_running_checks_and_exhausted_infrastructure() {
+    let f = Fixture::new();
+    let mut slow = shell(if cfg!(windows) {
+        "while (-not (Test-Path -LiteralPath 'release.flag')) { Start-Sleep -Milliseconds 50 }; exit 9"
+    } else {
+        "while [ ! -f release.flag ]; do sleep 0.05; done; exit 9"
+    });
+    slow["cwd"] = json!(".");
+    let path = f.root.join("plan.json");
+    let mut owner = task("A", &[], "completed", "implementation finished");
+    owner["recovery"] = json!({"infrastructure_retries":1});
+    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[owner],"operations":[{"id":"check","stage":{"kind":"final","tasks":["A"]},"required":true,"revision":"r1","inputs":["src/"],"initial":slow,"repair_task":"A"}]})).unwrap()).unwrap();
+    call(&f, &["import", path.to_str().unwrap(), "--run", "demo"]);
+    let mut controller = Server(
+        f.command()
+            .args(["run", "--run", "demo"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    f.await_status(|s| s["operations"][0]["state"] == "running");
+    // The live controller answers through its command endpoint and refuses.
+    refused(&f, &rerun_args("check", "while-running"), "running");
+    fs::write(f.root.join("release.flag"), "go").unwrap();
+    assert_eq!(controller.0.wait().unwrap().code(), Some(3));
+    assert_eq!(f.snapshot()["operations"][0]["state"], "failed");
+    let worker = f
+        .command()
+        .env("JTASKS_ATTEMPT_ID", "attempt-1")
+        .args(rerun_args("check", "from-worker"))
+        .output()
+        .unwrap();
+    assert!(!worker.status.success());
+    assert!(String::from_utf8_lossy(&worker.stderr).contains("worker attempt"));
+    rerun(&f, "check", "first-rerun", "machine was saturated");
+    assert_eq!(f.call(&["run", "--run", "demo"]).status.code(), Some(3));
+    refused(
+        &f,
+        &rerun_args("check", "second-rerun"),
+        "infrastructure allowance exhausted",
+    );
+    let snapshot = f.snapshot();
+    assert_eq!(snapshot["operations"][0]["state"], "failed");
+    assert_eq!(
+        snapshot["operations"][0]["repair"]["reruns"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        snapshot["operations"][0]["repair"]["commands"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        snapshot["operations"][0]["repair"]["shared_ledger"]["work"],
+        0
+    );
+}
