@@ -42,7 +42,7 @@ jtasks exec wait <handle> --wait-seconds 20
 jtasks exec stop <handle> --reason <specific-reason>
 ```
 
-Status/output/wait read persisted receipts. A wait expiry leaves the command running. Closing the requesting client does not stop custody. Read available output and terminal/cleanup observations before retrying; unknown state is not proof of death. Do not kill by process name/PID or create a duplicate command because a client ended. Use bounded deadlines suited to the operation. Initial operation failure is an obstacle for autonomous correction, not permission to reset lineage budgets or falsely accept a different successful check. See `operations repair-begin --help`, `repair-finish --help`, and `inputs-changed --help` when designated repair/freshness accounting applies.
+Status/output/wait read persisted receipts. A wait expiry leaves the command running. Closing the requesting client does not stop custody. Read available output and terminal/cleanup observations before retrying; unknown state is not proof of death. Do not kill by process name/PID or create a duplicate command because a client ended. Use bounded deadlines suited to the operation. Initial operation failure is an obstacle for autonomous correction, not permission to reset lineage budgets or falsely accept a different successful check. See `operations repair-begin --help`, `repair-finish --help`, and `inputs-changed --help` when designated repair/freshness accounting applies. `operations rerun` is an operator command for a check that failed because of the environment; it is refused inside a worker attempt.
 
 ## Progress records
 

@@ -17,6 +17,7 @@ pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS operation_repair_cycles(run_id TEXT NOT NULL, operation_id TEXT NOT NULL, cycle INTEGER NOT NULL, request_id TEXT NOT NULL UNIQUE, worker TEXT NOT NULL, revision TEXT NOT NULL, summary TEXT, recheck TEXT, outcome TEXT, PRIMARY KEY(run_id,operation_id,cycle), FOREIGN KEY(run_id,operation_id) REFERENCES operations(run_id,id));
 CREATE TABLE IF NOT EXISTS operation_repair_commands(command_id TEXT PRIMARY KEY REFERENCES managed_commands(id), run_id TEXT NOT NULL, operation_id TEXT NOT NULL, cycle INTEGER NOT NULL, FOREIGN KEY(run_id,operation_id,cycle) REFERENCES operation_repair_cycles(run_id,operation_id,cycle));
 CREATE TABLE IF NOT EXISTS operation_input_changes(request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, payload TEXT NOT NULL, receipt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS operation_reruns(request_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, operation_id TEXT NOT NULL, task_id TEXT NOT NULL, reason TEXT NOT NULL, previous_command_id TEXT, previous_request_id TEXT NOT NULL, rerun_request_id TEXT NOT NULL UNIQUE, receipt TEXT NOT NULL, FOREIGN KEY(run_id,operation_id) REFERENCES operations(run_id,id));
 ";
 
 fn operation(conn: &Connection, run: &str, id: &str) -> Result<(Operation, String, String)> {
@@ -77,17 +78,185 @@ pub fn facts(conn: &Connection, run: &str, id: &str) -> Result<Value> {
     let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='operation_repair_cycles')", [], |r| r.get(0))?;
     if !exists {
         return Ok(
-            json!({"limit":limit,"allowance_scope":"task_lineage","ledger_state":ledger_state,"shared_ledger":shared,"cycles":[],"work_stages_charged":0}),
+            json!({"limit":limit,"allowance_scope":"task_lineage","ledger_state":ledger_state,"shared_ledger":shared,"cycles":[],"work_stages_charged":0,"reruns":[],"infrastructure_reruns_charged":0}),
         );
     }
+    // A database written before operator reruns existed has no rerun table yet.
+    let reruns_exist: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='operation_reruns')",
+        [],
+        |r| r.get(0),
+    )?;
+    let reruns = if reruns_exist {
+        let mut statement = conn.prepare("SELECT receipt FROM operation_reruns WHERE run_id=?1 AND operation_id=?2 ORDER BY rowid")?;
+        statement
+            .query_map([run, id], |r| r.get::<_, String>(0))?
+            .map(|receipt| Ok(serde_json::from_str::<Value>(&receipt?)?))
+            .collect::<Result<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
+    let reruns_charged = reruns.len();
     let mut statement = conn.prepare("SELECT cycle,worker,revision,summary,recheck,outcome FROM operation_repair_cycles WHERE run_id=?1 AND operation_id=?2 ORDER BY cycle")?;
     let cycles = statement.query_map([run,id], |r| Ok(json!({"cycle":r.get::<_,u32>(0)?,"worker":r.get::<_,String>(1)?,"revision":r.get::<_,String>(2)?,"summary":r.get::<_,Option<String>>(3)?,"recheck":r.get::<_,Option<String>>(4)?,"outcome":r.get::<_,Option<String>>(5)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let charged = cycles.len();
     let mut statement = conn.prepare("SELECT m.id,m.request_id,m.state,m.exit_code,c.cycle FROM managed_commands m LEFT JOIN operation_repair_commands c ON c.command_id=m.id WHERE m.run_id=?1 AND json_extract(m.spec,'$.operation')=?2 ORDER BY m.rowid")?;
     let commands = statement.query_map([run,id],|r| Ok(json!({"command_id":r.get::<_,String>(0)?,"request_id":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,"exit_code":r.get::<_,Option<i32>>(3)?,"cycle":r.get::<_,Option<u32>>(4)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(
-        json!({"limit":limit,"allowance_scope":"task_lineage","ledger_state":ledger_state,"shared_ledger":shared,"cycles":cycles,"work_stages_charged":charged,"commands":commands}),
+        json!({"limit":limit,"allowance_scope":"task_lineage","ledger_state":ledger_state,"shared_ledger":shared,"cycles":cycles,"work_stages_charged":charged,"commands":commands,"reruns":reruns,"infrastructure_reruns_charged":reruns_charged}),
     )
+}
+
+/// Operator-requested rerun of a check whose failure came from the environment,
+/// not the work. It only requeues the original invocation under a fresh command
+/// request, charging the shared infrastructure allowance; the failed command and
+/// every earlier record stay as history. The next explicit `jtasks run` (or the
+/// live controller that served this request) executes it.
+pub fn rerun(
+    workspace: &crate::storage::Workspace,
+    store: &Store,
+    run: &str,
+    id: &str,
+    reason: &str,
+    request: &str,
+    active: bool,
+) -> Result<Value> {
+    ensure!(
+        !reason.trim().is_empty(),
+        "operation rerun requires a reason"
+    );
+    crate::domain::validation::identifier(request)?;
+    store.check_checkout(run, &workspace.checkout)?;
+    store.conn.execute_batch(SCHEMA)?;
+    let tx = store.conn.unchecked_transaction()?;
+    let previous: Option<(String, String, String, String)> = tx
+        .query_row(
+            "SELECT run_id,operation_id,reason,receipt FROM operation_reruns WHERE request_id=?1",
+            [request],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    if let Some((old_run, old_id, why, receipt)) = previous {
+        ensure!(
+            old_run == run && old_id == id && why == reason,
+            "conflicting operation rerun request id"
+        );
+        let mut receipt: Value = serde_json::from_str(&receipt)?;
+        receipt["duplicate"] = json!(true);
+        return Ok(receipt);
+    }
+    let (op, state, _) = operation(&tx, run, id)?;
+    match state.as_str() {
+        "failed" => {}
+        "passed" => anyhow::bail!("operation already passed; there is nothing to rerun"),
+        "running" => anyhow::bail!("operation is running; wait for its command to retire"),
+        "repairing" => anyhow::bail!(
+            "operation is in a corrective work stage; finish it with operations repair-finish"
+        ),
+        other => anyhow::bail!(
+            "only a failed operation can be rerun (state {other}); a blocked dependent becomes pending when the failed operation it depends on is rerun"
+        ),
+    }
+    let live: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM managed_commands WHERE run_id=?1 AND json_extract(spec,'$.operation')=?2 AND state IN ('queued','intent','running','stopping','unknown'))",[run,id],|r|r.get(0))?;
+    ensure!(
+        !live,
+        "the controller still holds custody of a command for this operation; let it retire first"
+    );
+    let active_stage: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM operation_repair_cycles WHERE run_id=?1 AND operation_id=?2 AND outcome IS NULL)",[run,id],|r|r.get(0))?;
+    ensure!(
+        !active_stage,
+        "a corrective work stage is active for this operation"
+    );
+    let worker = responsible(&op)?;
+    let root = crate::controller::graph::root(&tx, run, worker)?;
+    let ledger = crate::controller::recovery::ledger(&tx, run, worker)?;
+    ensure!(
+        ledger.infrastructure < ledger.infrastructure_limit,
+        "task lineage infrastructure allowance exhausted ({}/{}); an operation rerun never spends the work allowance",
+        ledger.infrastructure,
+        ledger.infrastructure_limit
+    );
+    let (previous_request, previous_command): (String, Option<String>) = tx.query_row(
+        "SELECT request_id,command_id FROM operations WHERE run_id=?1 AND id=?2",
+        [run, id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let previous_exit: Option<i32> = previous_command
+        .as_ref()
+        .map(|command| {
+            tx.query_row(
+                "SELECT exit_code FROM managed_commands WHERE id=?1",
+                [command],
+                |r| r.get(0),
+            )
+            .optional()
+            .map(Option::flatten)
+        })
+        .transpose()?
+        .flatten();
+    // A fresh command request: the stable one would replay the failed receipt.
+    let rerun_request = format!("operation-rerun-{}", uuid::Uuid::new_v4());
+    // Dependents blocked before any command started become pending again as a
+    // consequence; the scheduler re-blocks them if another need is still impossible.
+    let plan: String = tx.query_row("SELECT plan FROM runs WHERE id=?1", [run], |r| r.get(0))?;
+    let plan: Plan = serde_json::from_str(&plan)?;
+    let mut dependents: HashSet<String> = HashSet::from([id.to_owned()]);
+    loop {
+        let before = dependents.len();
+        for candidate in &plan.operations {
+            if candidate
+                .depends_on
+                .iter()
+                .any(|dep| matches!(dep, Dependency::Operation { id } if dependents.contains(id)))
+            {
+                dependents.insert(candidate.id.clone());
+            }
+        }
+        if dependents.len() == before {
+            break;
+        }
+    }
+    dependents.remove(id);
+    let mut unblocked = Vec::new();
+    for candidate in &plan.operations {
+        if dependents.contains(&candidate.id)
+            && tx.execute(
+                "UPDATE operations SET state='pending' WHERE run_id=?1 AND id=?2 AND state='blocked' AND command_id IS NULL",
+                [run, candidate.id.as_str()],
+            )? > 0
+        {
+            unblocked.push(candidate.id.clone());
+        }
+    }
+    tx.execute(
+        "UPDATE operations SET state='pending',command_id=NULL,request_id=?3 WHERE run_id=?1 AND id=?2 AND state='failed'",
+        params![run, id, rerun_request],
+    )?;
+    let mut receipt = json!({
+        "request_id": request,
+        "run": run,
+        "operation": id,
+        "task": root,
+        "reason": reason,
+        "charged": "infrastructure",
+        "previous_command_id": previous_command,
+        "previous_exit_code": previous_exit,
+        "rerun_request_id": rerun_request,
+        "unblocked": unblocked,
+        "status": if active { "queued" } else { "requires_foreground_resume" },
+        "history_preserved": true,
+    });
+    // This immutable event is what the shared task ledger counts as infrastructure.
+    tx.execute(
+        "INSERT INTO journal(run_id,task_id,event,detail) VALUES(?1,?2,'operation_infrastructure_rerun',?3)",
+        params![run, root, receipt.to_string()],
+    )?;
+    receipt["shared_ledger"] =
+        serde_json::to_value(crate::controller::recovery::ledger(&tx, run, worker)?)?;
+    tx.execute("INSERT INTO operation_reruns(request_id,run_id,operation_id,task_id,reason,previous_command_id,previous_request_id,rerun_request_id,receipt) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![request,run,id,root,reason,previous_command,previous_request,rerun_request,receipt.to_string()])?;
+    tx.commit()?;
+    receipt["duplicate"] = json!(false);
+    Ok(receipt)
 }
 
 pub fn begin(store: &Store, run: &str, id: &str, worker: &str, request: &str) -> Result<Value> {

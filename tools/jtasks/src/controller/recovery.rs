@@ -73,10 +73,12 @@ pub fn ledger(conn: &Connection, run: &str, task: &str) -> Result<Ledger> {
         Ok(conn.query_row("SELECT count(*) FROM recovery_invocations WHERE run_id=?1 AND task_id=?2 AND kind=?3 AND state<>'prelaunch_failed'",[run,task,kind],|r|r.get(0))?)
     };
     let stages: u32 = conn.query_row("SELECT count(*) FROM journal WHERE run_id=?1 AND task_id=?2 AND event='operation_work_stage'",[run,task],|r|r.get(0))?;
+    // Operator reruns of a check that failed for environmental reasons share the infrastructure count.
+    let reruns: u32 = conn.query_row("SELECT count(*) FROM journal WHERE run_id=?1 AND task_id=?2 AND event='operation_infrastructure_rerun'",[run,task],|r|r.get(0))?;
     Ok(Ledger {
         initial: count("initial")?,
         work: count("work")?.saturating_add(stages),
-        infrastructure: count("infrastructure")?,
+        infrastructure: count("infrastructure")?.saturating_add(reruns),
         work_limit: policy.work_retries.saturating_add(work_grants),
         infrastructure_limit: policy.infrastructure_retries.saturating_add(infra_grants),
     })

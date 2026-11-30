@@ -24,6 +24,7 @@ Exit code 3 means unfinished or intervention.
    - **The plan was wrong or unclear.** Correct the plan file, compose again so that the read files change (the stored tickets point to them by path), and `retry --run <id> --reason "<what changed and what to do>" <task>`. The next attempt reads the reason as the operator's note.
    - **Something only the user can decide.** Ask the user. Do not answer in their name.
    - **A fault of the environment.** Fix it, then `retry` with what was fixed.
+   - **A declared operation (check) failed because of the environment**, not the work: `operations status --run <id>` shows it `failed` and its dependents `blocked`, and its output shows timeouts from a saturated machine, a lost network or a similar cause; nothing in the work needs repairing. `operations rerun --run <id> --operation <op> --reason "<what was wrong and why it is gone>"` requeues the original invocation and its blocked dependents. It charges one infrastructure retry of the responsible task's shared allowance, never a work retry, and launches no worker. Rerun only the failed operation, never a blocked dependent. When the work itself is wrong, use the worker's `operations repair-begin` instead, which spends a work retry.
 4. `run --run <id>` again, detached as before. A stopped controller is continued only by an explicit `run`.
 
 Tell the user what stopped the run and what you decided, each time.

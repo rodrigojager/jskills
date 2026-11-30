@@ -1,9 +1,10 @@
 use crate::controller::commands::{self, Action as ControlAction, Endpoint};
 use crate::{
     read::projections::{self, Request, View},
-    storage::Workspace,
+    resources::ControllerGuard,
+    storage::{Store, Workspace},
 };
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
@@ -49,6 +50,26 @@ pub enum Action {
         input: Vec<String>,
         #[arg(long)]
         reason: String,
+    },
+    /// Operator only: requeue a failed check whose failure came from the environment.
+    ///
+    /// The original invocation runs again under a fresh command request on the next
+    /// `jtasks run` (at once when this run's controller is live). It charges the
+    /// responsible task's shared infrastructure allowance, never a work retry, and
+    /// keeps the failed command and all history. Blocked dependents become pending
+    /// as a consequence. Refused for running, repairing or passed operations, while
+    /// the controller holds one of its commands, and inside a worker attempt.
+    Rerun {
+        #[arg(long)]
+        run: String,
+        #[arg(long)]
+        operation: String,
+        /// Why the failure was environmental; journaled with the rerun.
+        #[arg(long)]
+        reason: String,
+        /// Replay this exact request safely if its receipt was lost.
+        #[arg(long)]
+        request_id: Option<String>,
     },
 }
 pub fn execute(workspace: &Workspace, command: Operations) -> Result<i32> {
@@ -112,5 +133,40 @@ pub fn execute(workspace: &Workspace, command: Operations) -> Result<i32> {
                 reason,
             },
         ),
+        Action::Rerun {
+            run,
+            operation,
+            reason,
+            request_id,
+        } => {
+            ensure!(
+                std::env::var_os("JTASKS_ATTEMPT_ID").is_none_or(|value| value.is_empty()),
+                "operations rerun is an operator command; it is refused inside a worker attempt"
+            );
+            ensure!(
+                workspace.database().is_file(),
+                "no runtime database; import first"
+            );
+            let request = request_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            match ControllerGuard::acquire(&workspace.git_dir) {
+                Ok(guard) => {
+                    let store = Store::open(workspace, &guard)?;
+                    let receipt = crate::controller::operation_repair::rerun(
+                        workspace, &store, &run, &operation, &reason, &request, false,
+                    )?;
+                    println!("{receipt}");
+                    Ok(0)
+                }
+                Err(_) => control(
+                    &run.clone(),
+                    ControlAction::OperationRerun {
+                        run,
+                        operation,
+                        reason,
+                        request_id: request,
+                    },
+                ),
+            }
+        }
     }
 }
