@@ -15,6 +15,8 @@ Honor this plan's selected operation schedule. Prefer managed commands for delib
 
 Choose the recommended in-scope solution to routine obstacles and continue autonomously. Record concise situation/decision/deviation through `jtasks decisions record`; ask only for a real scope, credential or explicit restricted-mode requirement. Retain edits during recovery; retry counters belong to this task lineage. Never start a replacement while old custody is active or uncertain.
 
+Record run progress through `jtasks progress record`, never by editing a shared progress file such as PROGRESS.md; read only the slice you need with `jtasks progress show`. The ticket lists the plan's progress sections; [references/execution.md](references/execution.md) has the commands.
+
 Submit an attributable **designated** `completed`, `blocked` or `failed` result with a nonempty summary. A judgment-only task may require no tests or evidence. Prose, arbitrary JSON, helper reports, process exit zero, idleness and a summary file alone never complete it. Required checks and process retirement are separate from result acceptance. End the attempt after submission; the controller owns retirement/recovery.
 
 ## Harness packaging

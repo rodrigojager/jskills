@@ -14,7 +14,7 @@ import sys
 
 CONTEXT_LISTS = ("requirements", "references", "dependency_artifacts", "operations", "configuration", "limits",
                  "resources")
-INTENT_KEYS = ("schema_version", "completion", "operation_placement", "scheduling", "profile_defaults")
+INTENT_KEYS = ("schema_version", "completion", "operation_placement", "scheduling", "profile_defaults", "progress")
 SPEC_KEYS = set(INTENT_KEYS) | {"compose_version", "plan", "output", "vars", "requirements", "context",
                                 "auto_references", "executors", "unknown_capabilities", "lookups", "groups",
                                 "tasks", "operations", "expect", "allow_uncovered", "aliases"}

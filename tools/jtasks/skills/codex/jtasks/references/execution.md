@@ -44,6 +44,20 @@ jtasks exec stop <handle> --reason <specific-reason>
 
 Status/output/wait read persisted receipts. A wait expiry leaves the command running. Closing the requesting client does not stop custody. Read available output and terminal/cleanup observations before retrying; unknown state is not proof of death. Do not kill by process name/PID or create a duplicate command because a client ended. Use bounded deadlines suited to the operation. Initial operation failure is an obstacle for autonomous correction, not permission to reset lineage budgets or falsely accept a different successful check. See `operations repair-begin --help`, `repair-finish --help`, and `inputs-changed --help` when designated repair/freshness accounting applies.
 
+## Progress records
+
+A run keeps its progress as records, one per section and key, and jtasks renders the progress file from them. Never read or edit a shared progress file (PROGRESS.md) to report progress: record your part, and read only the slice you need. Through the executable at `JTASKS_BIN`, inside the attempt:
+
+```text
+jtasks progress record --section <name> --key <id> --file <markdown-file>
+jtasks progress record --section <name> --key <id> --text "<markdown>"
+jtasks progress record --section <table> --key <row-id> --cell <value> --cell <value> ...
+jtasks progress record --section <name> --key <id> --remove
+jtasks progress show --run <run> --section <name> [--key <id>] [--history]
+```
+
+Recording the same section and key again replaces that entry (the history keeps each revision with its task and attempt); recording identical content is a no-op, so a retry may repeat it. A section the plan declares with columns is a table: give exactly one `--cell` per column, in order, each on one line. Other sections take Markdown text, at most 16 KiB per entry; split larger reports into several keys. `--file -` reads standard input, which avoids shell quoting. Keys and section names are 1-128 ASCII letters, digits, `_` or `-`. A record only enters the scope of your active attempt; the ticket names the run, the sections and the rendered file. `show` pages in render order (`--after`, `--limit` up to 100).
+
 ## Designated result
 
 The scoped client resolves endpoint, token, task and attempt from `JTASKS_*` environment variables. Invoke the executable at `JTASKS_BIN` (PowerShell: `& $env:JTASKS_BIN`; POSIX: `"$JTASKS_BIN"`), passing:

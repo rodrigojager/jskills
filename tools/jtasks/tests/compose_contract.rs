@@ -166,8 +166,11 @@ fn shipped_spec_composes_plan_text_and_passes_public_validation_without_state() 
     );
     assert_eq!(
         intent["context"]["limits"][0],
-        format!("One line per finished slice in {plan_dir}/PROGRESS.md.")
+        format!("Record each finished slice as a progress record (section slices, key: the task ID); never edit {plan_dir}/PROGRESS.md, jtasks renders it.")
     );
+    // The plan's progress sections pass through unchanged.
+    assert_eq!(intent["progress"]["path"], "../_work/30-plan/PROGRESS.md");
+    assert_eq!(intent["progress"]["sections"][1]["columns"][0], "Check");
 
     // Group templates are filled from table rows, including a row a blank line cut off and an escaped pipe.
     let s2 = &intent["tasks"][1];

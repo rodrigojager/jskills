@@ -5,6 +5,10 @@
  "completion": "judgment",
  "operation_placement": "mixed",
  "scheduling": {"task_capacity": 2, "heavy_capacity": 1},
+ "progress": {"path": "../_work/30-plan/PROGRESS.md", "sections": [
+  {"name": "slices", "title": "Slices"},
+  {"name": "checks", "title": "Checks left to the user", "columns": ["Check", "Why not automated"], "order": "key"}
+ ]},
  "expect": {"tasks": 3, "operations": 2, "requirements": 3},
  "requirements": [
   {"use_cases": "UC"},
@@ -12,7 +16,7 @@
  ],
  "context": {
   "configuration": ["Example policy: judgment plus selected required checks, mixed placement. Ask each real plan's policy explicitly."],
-  "limits": ["One line per finished slice in {plan_dir}/PROGRESS.md.", "This example does not authorize executing Cargo operations or real provider turns."]
+  "limits": ["Record each finished slice as a progress record (section slices, key: the task ID); never edit {plan_dir}/PROGRESS.md, jtasks renders it.", "This example does not authorize executing Cargo operations or real provider turns."]
  },
  "executors": {
   "demo": {"kind": "fixture", "outcome": "completed", "summary": "Example deliverable."}
