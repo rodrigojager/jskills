@@ -3,6 +3,7 @@
 //! Only a root result's structured_output is a native designated submission.
 use crate::{
     domain::types::{Receipt, Task},
+    read::output::{Record, Records},
     storage::{Store, Workspace},
 };
 use anyhow::{Context, Result, ensure};
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
-    io::BufReader,
+    io::{self, BufReader, Read},
     net::SocketAddr,
     path::{Path, PathBuf},
     process::Command,
@@ -275,6 +276,100 @@ pub fn launch(
         .context("could not launch the configured Claude executable")
 }
 
+/// The one record shape allowed to exceed a record: Claude Code echoes a tool
+/// result back as a `user` record, and a Read or an Edit of a large file puts
+/// that file in `message` and again in `tool_use_result`. Large values are
+/// skipped while streaming; nothing else in the record is trusted or kept.
+#[derive(Deserialize)]
+struct OversizedToolResult {
+    #[serde(rename = "type")]
+    _kind: UserTag,
+    message: ToolResultMessage,
+    #[serde(default)]
+    parent_tool_use_id: Option<String>,
+    session_id: String,
+}
+
+#[derive(Deserialize)]
+struct ToolResultMessage {
+    #[serde(rename = "role")]
+    _role: UserTag,
+    content: Vec<ToolResultBlock>,
+}
+
+#[derive(Deserialize)]
+struct ToolResultBlock {
+    #[serde(rename = "type")]
+    _kind: ToolResultTag,
+}
+
+#[derive(Deserialize)]
+enum UserTag {
+    #[serde(rename = "user")]
+    User,
+}
+
+#[derive(Deserialize)]
+enum ToolResultTag {
+    #[serde(rename = "tool_result")]
+    ToolResult,
+}
+
+/// JSON text is UTF-8, but serde skips ignored strings without checking it;
+/// this checks every byte of the record as it streams through.
+struct Utf8Checked<R> {
+    inner: R,
+    character: [u8; 4],
+    filled: usize,
+    failed: bool,
+}
+
+impl<R: Read> Read for Utf8Checked<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        // The decoder may read again after an error; the verdict stays.
+        if !self.failed {
+            let read = self.inner.read(buffer)?;
+            self.failed = read == 0 && self.filled != 0;
+            for &byte in &buffer[..read] {
+                if self.failed {
+                    break;
+                }
+                if self.filled == 0 && byte.is_ascii() {
+                    continue;
+                }
+                self.character[self.filled] = byte;
+                self.filled += 1;
+                let width = self.character[0].leading_ones() as usize;
+                if !(2..=4).contains(&width) {
+                    self.failed = true;
+                } else if self.filled == width {
+                    self.failed = std::str::from_utf8(&self.character[..width]).is_err();
+                    self.filled = 0;
+                }
+            }
+            if !self.failed {
+                return Ok(read);
+            }
+        }
+        Err(io::Error::new(io::ErrorKind::InvalidData, "invalid UTF-8"))
+    }
+}
+
+/// Stream one newline-terminated record; `None` unless all of it is a tool
+/// result echo followed only by whitespace.
+fn oversized_tool_result(span: impl Read) -> Option<OversizedToolResult> {
+    let mut input = Utf8Checked {
+        inner: span,
+        character: [0; 4],
+        filled: 0,
+        failed: false,
+    };
+    let mut decoder = serde_json::Deserializer::from_reader(&mut input);
+    let record = OversizedToolResult::deserialize(&mut decoder).ok()?;
+    decoder.end().ok()?;
+    (!record.message.content.is_empty()).then_some(record)
+}
+
 /// Captures bytes verbatim; only complete NDJSON records are decoded. Helper
 /// records never affect root identity or designate a parent result.
 pub fn observe(dir: &Path, task: &str, attempt: &str) -> Result<(Observation, Option<Value>)> {
@@ -300,12 +395,38 @@ pub fn observe(dir: &Path, task: &str, attempt: &str) -> Result<(Observation, Op
     let mut initialized = false;
     let mut last_turn_failure: Option<&'static str> = None;
     let mut quota_rejected = false;
-    let mut reader =
-        crate::read::output::Records::new(BufReader::new(File::open(&observation.raw_stdout)?));
+    let mut reader = Records::new(BufReader::new(File::open(&observation.raw_stdout)?));
     while let Some(record) = reader.next_record()? {
         let Some(bytes) = record.bytes else {
+            let span = format!("{}..{}", record.start, record.end);
+            let last = Record {
+                start: record.end - 1,
+                end: record.end,
+                bytes: None,
+            };
+            let terminated = reader.revisit(&last, |mut byte| {
+                let mut last = [0];
+                byte.read_exact(&mut last).map(|()| last[0] == b'\n')
+            })??;
+            if !terminated {
+                observation.protocol_error =
+                    Some(format!("incomplete record at {span}; raw capture retained"));
+            } else {
+                // A tool result is activity; it can never be a designated result.
+                let echo = reader.revisit(&record, |span| oversized_tool_result(span))?;
+                if echo.is_some_and(|echo| {
+                    echo.parent_tool_use_id.is_some()
+                        || (initialized
+                            && Some(echo.session_id.as_str()) == observation.session_id.as_deref())
+                }) {
+                    observation.activity_records += 1;
+                    continue;
+                }
+                observation.protocol_error = Some(format!(
+                    "oversized record at {span} is not a verified tool result; raw capture retained"
+                ));
+            }
             observation.invalid_records += 1;
-            observation.protocol_error = Some("native decoding gap; raw capture retained".into());
             continue;
         };
         if bytes.iter().all(u8::is_ascii_whitespace) {
@@ -437,7 +558,8 @@ pub fn finish(
     let result: Result<()> = (|| {
         ensure!(
             observation.protocol_error.is_none(),
-            "native stream reported a protocol failure"
+            "native stream reported a protocol failure: {}",
+            observation.protocol_error.as_deref().unwrap_or_default()
         );
         let launch: Value = serde_json::from_slice(&fs::read(dir.join("claude-launch.json"))?)?;
         if let Some(session) = &observation.session_id {

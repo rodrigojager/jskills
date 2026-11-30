@@ -25,6 +25,24 @@ emit({'type':'future.event','raw':{'unknown':'preserved'}})
 emit({'type':'stream_event','event':{'delta':{'text':'日本語'}},'session_id':session,'parent_tool_use_id':None})
 emit({'type':'assistant','message':{'content':[{'type':'text','text':json.dumps(result)}]},'parent_tool_use_id':None})
 emit({'type':'result','subtype':'success','is_error':False,'session_id':'helper-session','parent_tool_use_id':'tool-123','structured_output':result})
+oversized=b''
+if mode.startswith('oversized-') and mode!='oversized-result':
+    # Shapes seen from Claude Code 2.1: a Read result echoes the file twice
+    # (model-visible content and tool_use_result); an Edit result carries the
+    # whole original file only in tool_use_result.
+    big='日本語 \\"quoted\\"\n'+'x'*80000
+    read=mode in ('oversized-read','oversized-incomplete','oversized-invalid-utf8')
+    record={'type':{'oversized-assistant':'assistant','oversized-unknown':'future.event'}.get(mode,'user'),
+        'message':{'role':'user','content':[{'tool_use_id':'toolu_1','type':'text' if mode=='oversized-blocks' else 'tool_result','content':big if read else 'The file has been updated.'}]},
+        'parent_tool_use_id':'tool-123' if mode=='oversized-helper' else None,
+        'session_id':'88888888-8888-4888-8888-888888888888' if mode=='oversized-session' else session,
+        'uuid':'11111111-1111-4111-8111-111111111111','timestamp':'2026-11-29T00:00:00.000Z',
+        'tool_use_result':{'type':'text','file':{'filePath':'PROGRESS.md','content':big}} if read else {'filePath':'PROGRESS.md','oldString':'a','newString':'b','originalFile':big+big,'structuredPatch':[]},
+        'tool_result_meta':[{'id':'toolu_1','permission_decision':{'decision':'accept','source':'config'}}]}
+    oversized=(json.dumps(record,ensure_ascii=False)+'\n').encode()
+    if mode=='oversized-invalid-utf8': oversized=oversized.replace(b'xxxx',b'xx\xffx',1)
+    if mode=='oversized-incomplete': oversized=oversized[:-1]
+    else: os.write(1,oversized)
 if mode in ('same','conflict','client','client-prose'):
     summary='conflicting client' if mode=='conflict' else result['summary']
     subprocess.run([os.environ['JTASKS_BIN'],'result','--receipt','scoped-receipt','--outcome','completed','--summary',summary],check=True,stdout=subprocess.DEVNULL)
@@ -43,7 +61,11 @@ if mode in ('wakeup','wakeup-trailing','foreign','reinit-foreign','failed-last')
     emit({'type':'system','subtype':'init','session_id':'77777777-7777-4777-8777-777777777777' if mode=='reinit-foreign' else session,'model':'native-resolved-model','permissionMode':permission})
     if mode=='foreign': native['session_id']='88888888-8888-4888-8888-888888888888'
     if mode=='failed-last': native.update(subtype='error_during_execution',is_error=True,errors=['authentication rejected'])
-if mode not in ('helper','missing','noterminal'): emit(native)
+if mode=='oversized-result':
+    native['result']='x'*150000
+    os.write(1,(json.dumps(native)+'\n').encode())
+elif mode not in ('helper','missing','noterminal'): emit(native)
+if mode=='oversized-incomplete': os.write(1,oversized)
 if mode=='wakeup-trailing': emit({'type':'result','subtype':'success','is_error':False,'session_id':session,'result':'nothing new to check'})
 if mode=='partial': os.write(1,b'{"unfinished":')
 os.write(2,b'available diagnostic bytes\n')
@@ -234,6 +256,77 @@ fn incomplete_tail_retains_raw_bytes_and_rejects_native_acceptance() {
             .unwrap()
             .ends_with("{\"unfinished\":")
     );
+}
+
+fn attempt_summary(f: &Fixture) -> Option<String> {
+    rusqlite::Connection::open(f.data.join("state.sqlite3"))
+        .unwrap()
+        .query_row(
+            "SELECT summary FROM attempts ORDER BY rowid LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn oversized_tool_result_preserves_native_result_and_decode_gap() {
+    for mode in ["oversized-read", "oversized-edit", "oversized-helper"] {
+        let f = setup(mode);
+        let status = run(&f);
+        let path = dir(&f, &status);
+        let observation = read(path.join("claude-observation.json"));
+        assert_eq!(status["complete"], true, "{mode}: {observation}");
+        assert!(observation["protocol_error"].is_null(), "{mode}");
+        assert_eq!(observation["result_source"], "native_structured_output");
+        assert_eq!(observation["invalid_records"], 0, "{mode}");
+        assert_eq!(observation["activity_records"], 4, "{mode}");
+        assert_eq!(attempt_summary(&f).as_deref(), Some("substitute completed"));
+        let stdout = fs::read(path.join("stdout.log")).unwrap();
+        let gaps = observation["decoding"]["gaps"].as_array().unwrap();
+        assert_eq!(gaps.len(), 1, "{mode}");
+        let gap = &gaps[0];
+        let (start, end) = (gap["start"].as_u64().unwrap(), gap["end"].as_u64().unwrap());
+        assert_eq!(gap["reason"], "oversized_record");
+        let raw = &stdout[start as usize..end as usize];
+        assert!(raw.len() > 150_000, "{mode}: {}", raw.len());
+        assert_eq!(raw.last(), Some(&b'\n'));
+        let record: Value = serde_json::from_slice(raw).unwrap();
+        assert_eq!(record["message"]["content"][0]["type"], "tool_result");
+        assert_eq!(observation["decoding"]["scanned_bytes"], stdout.len());
+    }
+}
+
+#[test]
+fn unverified_oversized_records_block_native_result_with_their_reason() {
+    for (mode, reason) in [
+        ("oversized-result", "oversized record at"),
+        ("oversized-incomplete", "incomplete record at"),
+        ("oversized-unknown", "oversized record at"),
+        ("oversized-assistant", "oversized record at"),
+        ("oversized-blocks", "oversized record at"),
+        ("oversized-session", "oversized record at"),
+        ("oversized-invalid-utf8", "oversized record at"),
+    ] {
+        let f = setup(mode);
+        let status = run(&f);
+        let path = dir(&f, &status);
+        let observation = read(path.join("claude-observation.json"));
+        assert_eq!(status["complete"], false, "{mode}: {status}");
+        assert_eq!(observation["invalid_records"], 1, "{mode}: {observation}");
+        let gap = &observation["decoding"]["gaps"][0];
+        let span = format!("{}..{}", gap["start"], gap["end"]);
+        let error = observation["protocol_error"].as_str().unwrap_or_default();
+        assert!(
+            error.contains(reason) && error.contains(&span),
+            "{mode}: {observation}"
+        );
+        let summary = attempt_summary(&f).unwrap_or_default();
+        assert!(
+            summary.contains(reason) && summary.contains(&span),
+            "{mode}: {summary}"
+        );
+    }
 }
 
 #[test]
