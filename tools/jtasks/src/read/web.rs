@@ -439,7 +439,8 @@ fn request(run: &str, query: &str) -> Result<Request> {
         let key = decode(key)?;
         ensure!(
             [
-                "view", "run", "task", "attempt", "command", "after", "limit", "stream", "revision"
+                "view", "run", "task", "attempt", "command", "after", "limit", "stream",
+                "revision", "section", "key", "history"
             ]
             .contains(&key.as_str()),
             "unknown read parameter"
@@ -475,5 +476,12 @@ fn request(run: &str, query: &str) -> Result<Request> {
         .unwrap_or(25);
     request.stream = fields.remove("stream").unwrap_or_else(|| "stdout".into());
     request.revision = fields.remove("revision").map(|v| v.parse()).transpose()?;
+    request.section = fields.remove("section");
+    request.key = fields.remove("key");
+    request.history = fields
+        .remove("history")
+        .map(|v| v.parse())
+        .transpose()?
+        .unwrap_or(false);
     Ok(request)
 }

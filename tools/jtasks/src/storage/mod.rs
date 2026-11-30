@@ -195,6 +195,7 @@ impl Store {
         crate::controller::reviews::initialize(&conn)?;
         crate::domain::autonomy::initialize(&conn)?;
         crate::controller::questions::initialize(&conn)?;
+        crate::controller::progress::initialize(&conn)?;
         Ok(Self { conn })
     }
 
@@ -202,6 +203,9 @@ impl Store {
         validation::identifier(run)?;
         validation::validate(plan)?;
         crate::domain::reviews::check_observer_aliases(workspace, plan)?;
+        if let Some(path) = plan.progress.as_ref().and_then(|p| p.path.as_ref()) {
+            crate::domain::progress::declared_path(&workspace.checkout, path)?;
+        }
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO runs(id,checkout,plan,state) VALUES(?1,?2,?3,'ready')",

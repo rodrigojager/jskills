@@ -16,6 +16,9 @@ pub struct Plan {
     pub operations: Vec<crate::domain::operations::Operation>,
     #[serde(default)]
     pub context: crate::domain::tickets::TicketContext,
+    /// Structured progress sections workers record through `jtasks progress record`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<crate::domain::progress::Config>,
     pub tasks: Vec<Task>,
 }
 

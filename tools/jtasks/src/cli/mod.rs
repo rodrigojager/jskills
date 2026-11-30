@@ -10,6 +10,7 @@ pub mod graph;
 pub mod help;
 pub mod operations;
 pub mod profiles;
+pub mod progress;
 pub mod questions;
 pub mod read;
 pub mod resources;
@@ -86,6 +87,8 @@ pub enum Action {
     Graph(graph::Graph),
     /// Commit an attributable log through the current worker scope.
     Log(activity::Log),
+    /// Record, read and render structured run progress instead of editing a shared file.
+    Progress(progress::Progress),
     /// Read activity and monotonic duration checkpoints without mutations.
     Activity(activity::Activity),
     /// Read cached scoped executor metadata without launching discovery helpers.
@@ -185,6 +188,7 @@ pub fn execute() -> Result<i32> {
         Action::Update(args) => update::execute(args),
         Action::Ask(args) => questions::ask(args),
         Action::Log(args) => activity::log(args),
+        Action::Progress(args) if args.is_record() => progress::record(args),
         Action::Hook { event: _, agent } => executors::guard::pre_tool_use(&agent),
         Action::Validate { plan } => {
             let plan = load_plan(&plan)?;
@@ -237,10 +241,10 @@ pub fn execute() -> Result<i32> {
             Ok(0)
         }
         action => {
-            // Only managed commands follow a worker's run folder; other nested
-            // calls (a worker's own tests, for example) keep their own default.
+            // Only managed commands and progress reads follow a worker's run folder;
+            // other nested calls (a worker's own tests, for example) keep their own default.
             let data_dir = cli.data_dir.or_else(|| {
-                matches!(action, Action::Exec(_))
+                matches!(action, Action::Exec(_) | Action::Progress(_))
                     .then(|| std::env::var_os("JTASKS_DATA_DIR").map(PathBuf::from))
                     .flatten()
             });
@@ -257,6 +261,7 @@ pub fn execute() -> Result<i32> {
                 Action::Commands(args) => read::print(&workspace, &args.request(View::Commands)),
                 Action::Logs(args) => read::logs(&workspace, args),
                 Action::Decisions(args) => decisions::execute(&workspace, args),
+                Action::Progress(args) => progress::execute(&workspace, args),
                 Action::Questions(args) => questions::read(&workspace, &args.run, true),
                 Action::Answer(args) => questions::answer(&workspace, args),
                 Action::Graph(args) => graph::execute(&workspace, args),

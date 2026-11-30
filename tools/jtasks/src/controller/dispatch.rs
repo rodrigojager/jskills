@@ -89,6 +89,7 @@ pub fn run_with_panel(
     let mut checker = super::due::Checker::new();
     let mut reviews = super::reviews::Service::configured()?;
     let mut scheduling_requested = true;
+    let mut progress = super::progress::Renderer::new();
     clocks.checkpoint(&store.conn, run)?;
     loop {
         dashboard.poll()?;
@@ -245,6 +246,25 @@ pub fn run_with_panel(
                     )?;
                     Ok(false)
                 }
+                Request::Progress {
+                    token,
+                    attempt,
+                    task,
+                    entry,
+                } => {
+                    ensure!(
+                        !stopped
+                            && active
+                                .iter()
+                                .any(|a| a.id == attempt && a.task == task && a.token == token),
+                        "invalid progress scope or inactive worker"
+                    );
+                    let duplicate = super::progress::record(&store, run, &task, &attempt, &entry)?;
+                    if !duplicate {
+                        progress.changed();
+                    }
+                    Ok(duplicate)
+                }
                 Request::Retry {
                     token,
                     run: requested,
@@ -316,6 +336,7 @@ pub fn run_with_panel(
             // A disconnected client does not undo an already durable receipt.
             let _ = transport::write_message(&mut stream, &response);
         }
+        progress.poll(workspace, &store, run, false)?;
         stopped |= super::lifetime::interrupted();
         if stopped {
             commands.stop_all(&store, "controller stopped")?;
@@ -581,6 +602,7 @@ pub fn run_with_panel(
         ));
     }
     clocks.checkpoint(&store.conn, run)?;
+    progress.poll(workspace, &store, run, true)?;
     crate::controller::operations::reconcile(&store, run)?;
     let snapshot = status::read(&workspace.database(), run)?;
     let state = if stopped {

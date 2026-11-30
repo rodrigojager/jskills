@@ -136,6 +136,43 @@ pub fn render(plan: &Plan, task: &Task, attempt: &str, facts: &RecoveryFacts) ->
 /// result, so waiting for background work must stay inside one turn.
 pub const LONG_COMMANDS: &str = "## Long commands\nRun long commands (builds, test suites, images) with `jtasks exec run --request-id <stable-id> -- <program> <args>` (or `--shell \"<script>\"`) in the foreground, calling the jtasks executable at `JTASKS_BIN` (PowerShell `& $env:JTASKS_BIN exec run ...`, POSIX `\"$JTASKS_BIN\" exec run ...`): the jtasks controller owns the command, it has no deadline unless you give one, it outlives your session, and the call waits up to `--wait-seconds` (default 300). While the receipt says `wait_expired: true`, repeat the same `exec run` call (the same request ID waits for the same command; nothing starts twice) or `jtasks exec wait <command_id> --wait-seconds <n>`, in the foreground; read the output in pages with `jtasks exec output <command_id> --stream stdout|stderr --offset <next_offset> --text`. Reuse the same request ID after a retry: it returns the same command instead of starting it again. Short commands may run in the foreground directly. Never run a command in the background and never end your turn to wait for background work (a monitor, a scheduled wake-up or a background task notification): the end of your turn demands your result, and jtasks refuses those tools. Submit your outcome only when the work is done.";
 
+/// How a worker records progress when the plan declares it; empty otherwise.
+fn progress_records(plan: &Plan, run: &str) -> String {
+    let Some(config) = &plan.progress else {
+        return String::new();
+    };
+    let mut out = format!(
+        "\n## Progress records\nRecord progress with `jtasks progress record` (the jtasks executable at `JTASKS_BIN`), never by editing a progress file: the controller renders it{}. Recording the same section and key again replaces your entry; `--remove` drops it. Read only the slice you need with `jtasks progress show --run {run} --section <name> [--key <id>]`.\n",
+        config
+            .path
+            .as_ref()
+            .map(|p| format!(" (`{}`)", p.display()))
+            .unwrap_or_default()
+    );
+    for section in &config.sections {
+        if section.columns.is_empty() {
+            let _ = writeln!(
+                out,
+                "- `{}` (text): `jtasks progress record --section {} --key <id> --file <markdown-file>` (or `--text <markdown>`)",
+                section.name, section.name
+            );
+        } else {
+            let cells = section
+                .columns
+                .iter()
+                .map(|c| format!("--cell <{c}>"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let _ = writeln!(
+                out,
+                "- `{}` (table, one row per key): `jtasks progress record --section {} --key <id> {cells}`",
+                section.name, section.name
+            );
+        }
+    }
+    out
+}
+
 /// Newest operator notes shown to a worker; older ones are counted, not shown.
 const NOTE_LIMIT: usize = 10;
 /// Bytes of one note shown to a worker; the journal keeps the full text.
@@ -299,8 +336,9 @@ pub fn write_attempt_ticket(workspace: &Workspace, task: &Task, attempt: &str) -
     fs::write(
         &path,
         format!(
-            "{}\n{}\n## Effective autonomy: {mode}\n{instructions}\nNative permissions are not an OS sandbox. Scope, required outcomes and budgets remain enforced. Do not invent credentials or facts. Native helper policy inheritance is harness-managed and not guaranteed by jtasks. Keep private reasoning and secrets out of records.\n\n{LONG_COMMANDS}\n\nSame-task explicit decisions/questions/answers (journal sequence; attributable claims):\n```json\n{}\n```\n",
+            "{}{}\n{}\n## Effective autonomy: {mode}\n{instructions}\nNative permissions are not an OS sandbox. Scope, required outcomes and budgets remain enforced. Do not invent credentials or facts. Native helper policy inheritance is harness-managed and not guaranteed by jtasks. Keep private reasoning and secrets out of records.\n\n{LONG_COMMANDS}\n\nSame-task explicit decisions/questions/answers (journal sequence; attributable claims):\n```json\n{}\n```\n",
             render(&plan, task, attempt, &facts),
+            progress_records(&plan, &run),
             operator_notes(&conn, &run, &task.id, attempt)?,
             serde_json::to_string_pretty(&same_task)?
         ),

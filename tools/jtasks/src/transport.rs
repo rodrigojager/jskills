@@ -52,6 +52,12 @@ pub enum Request {
         severity: crate::controller::activity::Severity,
         content: Option<String>,
     },
+    Progress {
+        token: String,
+        attempt: String,
+        task: String,
+        entry: crate::domain::progress::Entry,
+    },
     Result {
         token: String,
         receipt: Receipt,

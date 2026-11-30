@@ -24,6 +24,8 @@ pub enum View {
     Operations,
     Decisions,
     Questions,
+    /// Recorded progress entries (`jtasks progress show`).
+    ProgressEntries,
     Commands,
     Command,
     Logs,
@@ -44,6 +46,13 @@ pub struct Request {
     /// Runs view only: include runs whose checkout folder no longer exists.
     #[serde(default)]
     pub all: bool,
+    /// Progress entries view: section and key filters, and every revision instead of the current ones.
+    #[serde(default)]
+    pub section: Option<String>,
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default)]
+    pub history: bool,
 }
 impl Request {
     pub fn new(view: View, run: Option<&str>) -> Self {
@@ -58,6 +67,9 @@ impl Request {
             stream: "stdout".into(),
             revision: None,
             all: false,
+            section: None,
+            key: None,
+            history: false,
         }
     }
 }
@@ -482,6 +494,15 @@ pub fn read(workspace: &Workspace, request: &Request) -> Result<Value> {
             json!({"run":run,"verification_complete":snapshot.verification_complete,"pending_verification":!snapshot.verification_complete,"page":pagination(request.after,operations.len(),request.limit,total,rev),"operations":operations})
         }
         View::Decisions | View::Questions => records(&conn, &run, request)?,
+        View::ProgressEntries => super::progress::page(
+            &conn,
+            &run,
+            request.section.as_deref(),
+            request.key.as_deref(),
+            request.history,
+            request.after,
+            request.limit,
+        )?,
         View::Progress | View::Errors => recent_events(&conn, &run, request)?,
         View::Commands => commands(&conn, workspace, &run, request, rev)?,
         View::Command => command(

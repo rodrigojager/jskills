@@ -22,6 +22,9 @@ pub fn validate(plan: &Plan) -> Result<()> {
         "unsupported schema_version (expected 1)"
     );
     ensure!(!plan.tasks.is_empty(), "plan must contain tasks");
+    if let Some(progress) = &plan.progress {
+        super::progress::validate(progress)?;
+    }
     let mut requirements = HashSet::new();
     for requirement in &plan.requirements {
         identifier(&requirement.id)?;

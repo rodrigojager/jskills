@@ -147,6 +147,19 @@ jtasks logs --help
 jtasks exec --help
 ```
 
+### Structured progress records
+
+Workers record run progress through jtasks instead of editing one shared progress file. `jtasks progress record --section <name> --key <id>` (inside an attempt, through the same scoped client as `log` and `decisions record`) stores Markdown text (`--text`, `--file`, `--file -` for standard input) or a table row (one `--cell` per declared column) in the run's SQLite. The same section and key replace the current entry; identical content is a no-op; `--remove` drops it from the rendered progress. Every revision keeps its task, attempt and journal sequence. `jtasks progress show --run <id> [--section ..] [--key ..] [--history]` reads current entries in render order, or every revision, in pages of at most 100 (the `progress_entries` read view; the dashboard API accepts the same filters).
+
+A plan's optional `progress` member declares sections (`name`, `title`, `columns` for a table, `order`: `recorded` or natural `key`) and a `path`. `jtasks progress render --run <id> [--output <file>]` rewrites only the block between `<!-- jtasks:progress:start -->` and `<!-- jtasks:progress:end -->`, appending it when the file has none, through a temporary file and a rename; text outside the markers is kept byte for byte, and unchanged records leave the file untouched. Declared sections come first in their order, then undeclared (text) sections in the order of their first record. With a declared `path` (inside the checkout or the jproject work folder), the controller renders it when it starts, at most once a second while records arrive, and when it ends; a failed render is journaled as `progress_render_failed` and never stops the run.
+
+```text
+jtasks progress record --section slices --key T3 --file slice-T3.md
+jtasks progress record --section findings --key F-12 --cell F-12 --cell fixed --cell "commit abc123"
+jtasks progress show --run demo --section findings --key F-12
+jtasks progress render --run demo --output ../_work/30-plan/PROGRESS.md
+```
+
 The common managed command service exposes start/status/output/wait/stop handles for initial checks and worker-selected follow-ups. Accepted designated outcomes and actual process retirement are separate. Exit 0 means accepted/complete according to the command; 3 means unfinished/intervention (including pending verification); 1 means error. `--help` documents each subcommand's arguments.
 
 ## Optional Orca panel
