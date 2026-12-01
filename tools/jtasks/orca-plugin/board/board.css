@@ -1,0 +1,35 @@
+/* Same tokens as the panel: Orca's theme when known, the jtasks dark palette otherwise. */
+:root{color-scheme:light dark;--bg:var(--orca-background,#101214);--surface:var(--orca-card,#191c20);--line:var(--orca-border,#30353b);--text:var(--orca-foreground,#e6e9ee);--muted:var(--orca-muted-foreground,#9ba4af);--mint:var(--orca-primary,#a8e9ca);--on-mint:var(--orca-primary-foreground,#13281f);--red:var(--orca-destructive,#f39393);--radius:var(--orca-radius,10px);font:14px/1.5 var(--orca-font-sans,'Inter','Segoe UI',system-ui,sans-serif)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.board-header{display:flex;align-items:center;justify-content:space-between;gap:16px;height:58px;padding:0 20px;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:16px;letter-spacing:-.5px;min-width:0}
+.brand-mark{display:grid;place-items:center;background:var(--mint);color:var(--on-mint);width:24px;height:25px;border-radius:6px;font-size:21px;line-height:1}
+.brand-divider{color:var(--muted);font-weight:400;margin:0 2px}
+.board-label{font-weight:400;color:var(--muted);font-size:12px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count-pill{background:var(--orca-secondary,#2b3238);color:var(--orca-secondary-foreground,var(--muted));font-size:10px;padding:1px 7px;border-radius:4px;font-weight:400;letter-spacing:0;white-space:nowrap}
+.board-actions{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--muted)}
+#status{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.icon-button{background:none;border:0;padding:5px;font-size:20px;color:var(--muted);line-height:1;border-radius:6px}
+.icon-button:hover{background:var(--orca-accent,#2d343a);color:var(--orca-accent-foreground,var(--text))}
+.spinner{width:10px;height:10px;border:1.6px solid color-mix(in srgb,var(--mint) 25%,transparent);border-top-color:var(--mint);border-radius:50%;animation:spin 1s linear infinite}
+#alert{margin:0 20px 12px;padding:10px 14px;border:1px solid var(--red);border-radius:var(--radius);background:color-mix(in srgb,var(--red) 10%,transparent);color:var(--red);font-size:12px}
+#grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px;padding:0 20px 20px;align-content:start}
+#grid[hidden]{display:none}
+.board-card{height:calc(100vh - 78px);min-height:520px;border:1px solid var(--line);border-radius:calc(var(--radius) + 4px);overflow:hidden;background:var(--bg)}
+.board-card iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+.board-card.is-placeholder{display:flex;flex-direction:column;gap:12px;padding:24px 20px;background:var(--surface)}
+.is-placeholder span{display:block;height:9px;border-radius:5px;background:color-mix(in srgb,var(--text) 9%,transparent);animation:pulse 1.6s ease-in-out infinite}
+.is-placeholder span:nth-child(1){width:30%}.is-placeholder span:nth-child(2){width:62%;height:18px}.is-placeholder span:nth-child(3){width:100%;height:6px;margin-top:14px}
+.board-empty{margin:8vh auto 0;max-width:440px;padding:28px 24px;border:1px solid var(--line);border-radius:calc(var(--radius) + 4px);background:var(--surface)}
+.board-empty h1{margin:0;font-size:17px;font-weight:600;letter-spacing:-.3px}
+.board-empty p{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
+.board-empty code{display:block;margin-top:14px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius);background:var(--orca-muted,#22262b);font:11px/1.6 var(--orca-font-mono,'Cascadia Code',Consolas,monospace);user-select:all}
+.notice-glyph{display:grid;place-items:center;width:38px;height:38px;margin-bottom:16px;border-radius:var(--radius);color:var(--mint);background:color-mix(in srgb,var(--mint) 13%,transparent);border:1px solid color-mix(in srgb,var(--mint) 28%,transparent)}
+.notice-glyph svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:440px){#grid{grid-template-columns:1fr;padding:0 10px 10px}.board-header{padding:0 12px}.board-label{display:none}}

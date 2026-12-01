@@ -11,7 +11,7 @@
   "capabilities": [{"kind":"workspace:read"},{"kind":"storage:own"},{"kind":"settings:own"},{"kind":"agent:launch"},{"kind":"terminal:send"}],
   "contributes": {
     "panels": [{"id":"tasks","title":"jtasks","icon":"check","entry":"panel/index.html","ui":"html"}],
-    "commands": [{"id":"jtasks.open","title":"jtasks: Open project tasks","when":"workspace"}],
+    "commands": [{"id":"jtasks.open","title":"jtasks: Open project tasks","when":"workspace"},{"id":"jtasks.board","title":"jtasks: Open all running projects"}],
     "events": [{"on":"workspace.changed"}],
     "hooks": [{"event":"agent.launch.before","onError":"pass"}],
     "statusBarItems": [{"id":"progress","text":"jtasks","icon":"check","command":"jtasks.open","tooltip":"Open recorded project progress"}],

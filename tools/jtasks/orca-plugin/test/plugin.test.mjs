@@ -183,3 +183,65 @@ test('orcaTerminals asks Orca for a titled terminal in the workspace and focuses
   assert.deepEqual(calls[1],['terminal','create','--worktree','path:/w','--title','jtasks · demo','--command','jtasks run','--focus']);
   assert.deepEqual(calls[2],['terminal','switch','--terminal','h']);
 });
+test('board lists only live local projects, keeps each card on its own workspace and opens through the browser hook',async()=>{
+  const h=host();let opened;const servers=[];
+  const service=createService(h.orca,{runtime:{ensure:async()=>({executable:'native',version})},canonical:async p=>p,
+    listRuns:async(_exe,{root})=>{if(root==='beta')throw Object.assign(new Error('no data'),{code:'no_data'});return {checkout:'checkout',runs:root==='alpha'?[{run:'old'},{run:'live-a',controller:'live'}]:[]};},
+    read:async(_exe,context,view)=>data(context.run,{task_counts:{completed:1}}),
+    startBoard:async options=>{servers.push(options);return {url:'http://127.0.0.1:1/?k=t',close(){}};},browse:async url=>{opened=url;}});
+  assert.deepEqual((await service.liveProjects()).map(p=>[p.id,p.run]),[['a','live-a']]);
+  const card=await service.boardRequest('a','context',{});assert.equal(card.state,'ready');assert.equal(card.run,'live-a');
+  // The sidebar focus moving elsewhere does not invalidate a board card.
+  h.select('b');assert.equal((await service.boardRequest('a','read',{key:card.key,view:'status'})).identity.run,'live-a');
+  await assert.rejects(service.boardRequest('b','context',{}),e=>e.code==='conflict');
+  await assert.rejects(service.boardRequest('a','updates.apply',{}),e=>e.code==='unknown_method');
+  await h.handlers['board.open']({theme:{background:'#fff',primary:'red;}',bogus:'x'}});
+  assert.equal(opened,'http://127.0.0.1:1/?k=t');assert.equal(servers.length,1);
+  assert.deepEqual(await servers[0].theme(),{background:'#fff'});
+  await h.handlers['board.open']({});assert.equal(servers.length,1,'one server per worker');
+  service.dispose();
+});
+test('board server serves the panel as a card and guards project requests with token, Host and Origin',async()=>{
+  const {startBoardServer,cardPage}=await import('../src/board.mjs');
+  const root=fileURLToPath(new URL('../',import.meta.url)),calls=[];
+  assert.match(await cardPage(root),/card\.js"><\/script><script src="bridge\.js"/);
+  const board=await startBoardServer({root,projects:async()=>[{id:'a',name:'Alpha',run:'r',root:'secret-path'}],request:async(...args)=>{calls.push(args);return {ok:true};},theme:async()=>null});
+  try{
+    const token=new URL(board.url).searchParams.get('k'),base=`http://127.0.0.1:${board.port}`;
+    const post=(route,body,headers={})=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+    assert.equal((await fetch(base+'/card/index.html')).status,200);
+    assert.equal((await fetch(base+'/card/shared/app.js')).status,200);
+    assert.equal((await fetch(base+'/../src/worker.mjs')).status,404);
+    assert.equal((await post('/api/projects',{})).status,403);
+    assert.equal((await post('/api/projects',{},{'X-Jtasks-Token':'wrong'})).status,403);
+    assert.equal((await post('/api/projects',{},{'X-Jtasks-Token':token,Origin:'http://evil.test'})).status,403);
+    const listed=await (await post('/api/projects',{},{'X-Jtasks-Token':token,Origin:base})).json();
+    assert.deepEqual(listed.result.projects,[{id:'a',name:'Alpha',run:'r'}],'roots stay in the worker');
+    const forwarded=await (await post('/api/request',{workspace:'a',name:'read',input:{view:'status'}},{'X-Jtasks-Token':token})).json();
+    assert.deepEqual(forwarded.result,{ok:true});assert.deepEqual(calls[0],['a','read',{view:'status'}]);
+    const http=await import('node:http');
+    const status=await new Promise((resolve,reject)=>{const req=http.request({host:'127.0.0.1',port:board.port,path:'/',headers:{Host:'rebound.example:'+board.port}},res=>{res.resume();resolve(res.statusCode);});req.on('error',reject);req.end();});
+    assert.equal(status,403,'DNS rebinding Host refused');
+  }finally{board.close();}
+});
+test('clean previews only completed runs, executes the exact previewed bytes once and removes the approval file',async()=>{
+  const h=host(),calls=[];let approval;
+  const runsList=[{run:'done',state:'completed'},{run:'live',state:'completed',controller:'live'},{run:'open',state:'running'}];
+  const preview=JSON.stringify({contract_version:1,runs:[{id:'done',state:'completed',finished:true,discards_resumability:false,blockers:[],entries:[{kind:'directory'},{kind:'file'},{kind:'file'}],rows:{tasks:3,events:4},bytes:2048}]});
+  const exec=async(_file,args)=>{calls.push(args);
+    if(args.includes('--approve')){const file=args[args.indexOf('--approve')+1];approval={file,text:await readFile(file,'utf8')};return {code:0,stdout:'{}',stderr:''};}
+    return {code:0,stdout:preview,stderr:''};};
+  const service=createService(h.orca,{runtime:{ensure:async()=>({executable:'native',version})},canonical:async p=>p,exec,listRuns:async()=>({checkout:'checkout',runs:runsList})});
+  const ctx=await service.context({run:'done'});
+  for(const run of ['live','open'])await assert.rejects(h.handlers['run.clean.preview']({run}),e=>e.code==='refused');
+  const ready=await h.handlers['run.clean.preview']({run:'done',key:ctx.key});
+  assert.deepEqual({state:ready.state,files:ready.files,bytes:ready.bytes,rows:ready.rows},{state:'ready',files:2,bytes:2048,rows:7});
+  await assert.rejects(h.handlers['run.clean.apply']({run:'other',key:ctx.key,token:ready.token}),e=>e.code==='conflict');
+  const again=await h.handlers['run.clean.preview']({run:'done',key:ctx.key});
+  assert.equal((await h.handlers['run.clean.apply']({run:'done',key:ctx.key,token:again.token})).state,'cleaned');
+  assert.equal(approval.text,preview);await assert.rejects(readFile(approval.file),/ENOENT/);
+  assert.deepEqual(calls.at(-1).slice(-4),['--approve',approval.file,'--yes','--json']);
+  await assert.rejects(h.handlers['run.clean.apply']({run:'done',key:ctx.key,token:again.token}),e=>e.code==='conflict','a token is single-use');
+  await assert.rejects(service.boardRequest('a','run.clean.preview',{run:'done'}),e=>e.code==='unknown_method');
+  service.dispose();
+});

@@ -7,9 +7,25 @@ are intentionally unavailable rather than mapped onto the local host.
 The panel shares the approved web renderer: integrated progress and complete task
 list, percentage and completed/total counts, recorded wall elapsed, inline task
 details, project progress logs and recorded errors. It follows Orca's live theme
-tokens and leaves Orca's own chat in place. There is no external browser or local
-HTTP server. A sidebar icon opens the panel; the status-bar item and
-`jtasks: Open project tasks` command also open it through Orca's CLI.
+tokens and leaves Orca's own chat in place. A sidebar icon opens the panel; the
+status-bar item and `jtasks: Open project tasks` command also open it through
+Orca's CLI.
+
+## All running projects
+
+The grid button in the panel header, or the `jtasks: Open all running projects`
+command, opens one page in the system browser with a card for every local Orca
+workspace whose run has a live controller. Each card is this same panel bound to
+its workspace: progress, task list, logs, errors and the Stop and Agents actions.
+Folders inside one checkout appear once. The list refreshes every 15 seconds
+while the page is visible, so a run that stops leaves the page then.
+
+The plugin worker serves the page on `127.0.0.1` at a random port only after the
+first request to open it. Project requests need the token from the opening link
+(removed from the address bar on load), the exact loopback Host and the page's
+own Origin. The page carries the Orca theme the panel last saw; before the panel
+has been opened once it uses the jtasks dark palette. When Orca stops the plugin
+worker, the page says it is disconnected; open it again from Orca.
 
 ## Complete installation
 
@@ -48,6 +64,12 @@ five seconds only while visible and idle; open accordions and log tabs pause it.
 Logs/errors load on demand and never pretend to be a complete chat transcript.
 Elapsed uses native persisted wall-time metadata, not summed parallel work.
 Task states are recorded state, not a process-liveness probe.
+
+When the selected run is completed and has no live controller, a trash button
+next to the run selector cleans it. The panel shows the `jtasks clean` preview
+(files and size), and after confirmation runs exactly that preview, removing the
+run and its recorded output from the project. The shared database, settings and
+other runs stay. Incomplete runs are cleaned with the CLI only.
 
 In the **Agents** editor, worker and observer aliases each have their own
 agent, provider, model and reasoning settings. Select Codex, Claude Code

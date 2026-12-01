@@ -1,0 +1,3 @@
+/* A board card is the Orca panel page; only what belongs to the sidebar alone is hidden. */
+#updates,#open-board,.skip{display:none}
+html,body{min-height:100%}

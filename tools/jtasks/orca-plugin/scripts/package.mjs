@@ -23,7 +23,7 @@ if(digest(bytes)!==info.binary_sha256)throw new Error('Native package binary doe
 if(!await compatible(binary,info.version))throw new Error('Build this package on its target platform with a compatible native CLI');
 await mkdir(path.dirname(output),{recursive:true});
 await mkdir(output); // Refuse accidental replacement of a loaded or prior package.
-for(const item of ['src','panel','orca-plugin.json','README.md'])await cp(path.join(root,item),path.join(output,item),{recursive:true,errorOnExist:true,force:false});
+for(const item of ['src','panel','board','orca-plugin.json','README.md'])await cp(path.join(root,item),path.join(output,item),{recursive:true,errorOnExist:true,force:false});
 await writeFile(path.join(output,'orca-plugin.json'),JSON.stringify(manifest,null,2)+'\n');
 await mkdir(path.join(output,'panel','shared'));
 for(const item of ['app.js','style.css'])await cp(path.join(product,'web',item),path.join(output,'panel','shared',item));
