@@ -32,6 +32,11 @@ pub fn task(
             workspace, task, config, attempt, endpoint, token, &ticket,
         );
     }
+    if let Executor::Agy { config } = &task.executor {
+        return crate::executors::agy::launch(
+            workspace, task, config, attempt, endpoint, token, &ticket,
+        );
+    }
     let Executor::Fixture {
         outcome,
         summary,

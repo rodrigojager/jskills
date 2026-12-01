@@ -37,7 +37,7 @@ try {
         $env:PATH = $tools
     }
     $env:JTASKS_LANG = 'en'
-    foreach ($absent in @('bun', 'node', 'python', 'python3', 'claude', 'codex', 'opencode', 'jlock', 'jproject')) {
+    foreach ($absent in @('bun', 'node', 'python', 'python3', 'claude', 'codex', 'opencode', 'agy', 'jlock', 'jproject')) {
         if (Get-Command $absent -CommandType Application -ErrorAction SilentlyContinue) { throw "$absent remains available in isolated PATH" }
     }
     $isolatedGit = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source

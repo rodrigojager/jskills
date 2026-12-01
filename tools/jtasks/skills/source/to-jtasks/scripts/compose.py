@@ -20,7 +20,7 @@ SPEC_KEYS = set(INTENT_KEYS) | {"compose_version", "plan", "output", "vars", "re
                                 "tasks", "operations", "expect", "allow_uncovered", "aliases"}
 TEMPLATE_KEYS = {"title", "executor", "requirements", "use_cases", "depends_on", "admission", "context", "lookups",
                  "vars", "tags", "recovery", "reviews", "estimate_seconds", "catalog_scope", "unknown_capabilities"}
-PROFILE_KINDS = ("claude", "codex", "opencode")
+PROFILE_KINDS = ("claude", "codex", "opencode", "agy")
 PROFILE_FIELDS = ("provider", "model", "effort", "reasoning_effort", "variant", "native_profile", "native_agent", "autonomy",
                   "executable", "launcher_args", "prompt")
 EDGE_KINDS = ("operation", "task_candidate", "task_completed")

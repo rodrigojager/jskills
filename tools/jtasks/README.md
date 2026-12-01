@@ -199,7 +199,7 @@ Apply holds writer/index guards, uses an isolated index and compare-and-swap of 
 
 `profiles`, `executors`, `catalog` and `doctor` distinguish jtasks aliases, native settings, cached capabilities and actual account access. Inspection and validation read the cache without launching an agent. Known-invalid choices are rejected; unknown choices require an attributable exception. No silent model/provider fallback is implied.
 
-The Agents editor and `jtasks configure --choices <agent>` reuse native catalog results for 30 minutes. The first request after expiry queries the native catalog again, picking up changes to available providers and models. Failed probes are cached for two minutes. Use **Refresh catalog** in the Agents editor on the dashboard or in Orca, or run `jtasks configure --choices opencode --refresh` (also accepts `codex` and `claude`) to check immediately. These checks do not start a model turn. An explicitly imported snapshot is kept until it is replaced through an explicit refresh or import.
+The Agents editor and `jtasks configure --choices <agent>` reuse native catalog results for 30 minutes. The first request after expiry queries the native catalog again, picking up changes to available providers and models. Failed probes are cached for two minutes. Use **Refresh catalog** in the Agents editor on the dashboard or in Orca, or run `jtasks configure --choices opencode --refresh` (also accepts `codex`, `claude` and `agy`) to check immediately. These checks do not start a model turn. An explicitly imported snapshot is kept until it is replaced through an explicit refresh or import.
 
 When a task stops on a native quota error with usable reset information, the controller can retry after the indicated deadline under the run's infrastructure retry policy. Claude Code uses its structured reset event, Codex uses the time in its native usage-limit error, and OpenCode uses the delay in its terminal provider error. A quota stop without usable timing still requires intervention.
 
@@ -214,9 +214,17 @@ choice into the harness's native setting:
 | Codex | `reasoning_effort`, passed as `-c model_reasoning_effort=…` |
 | Claude Code | `effort`, passed as `--effort …` |
 | OpenCode | `variant`, appended as `--model provider/model#variant` |
+| agy (Antigravity CLI) | `effort`, passed as `--effort …` when set |
 
 Codex and Claude Code can use their configured native provider defaults.
 OpenCode accepts separate provider and model IDs or a combined `provider/model`.
+agy requires a model ID from `agy models` (for example `gemini-4-neon-high`, whose
+reasoning level is part of the ID); `provider` is accepted for aliases shared with
+jcouncil and ignored, and editors default it to `google`. agy reads the prompt as one
+stream-json message on stdin and designates its result through `--json-schema`
+structured output or the scoped result client. Autonomous agy workers run with
+`--dangerously-skip-permissions`; restricted ones add `--sandbox`. Observers keep
+agy's default permission mode under `--sandbox`, so any tool use rejects the review.
 Custom providers use the corresponding harness configuration. The selected model
 must support the requested effort or variant. Existing native `kind` objects
 remain readable.
@@ -232,7 +240,7 @@ Autonomous execution is the default. Opt in to restricted permissions with `run 
 
 ## Plan authoring, duration estimation and local skills
 
-Canonical `skills/source/` produces separate Codex, Claude Code and OpenCode instruction packages through `scripts/skills.rs`. They consume this CLI; there is no bundled scheduler per harness. Build/check packages locally as described in `WORKSPACE.md`; global installation is separate.
+Canonical `skills/source/` produces separate Codex, Claude Code and OpenCode instruction packages (agy runs jtasks tasks and observers but has no instruction package of its own) through `scripts/skills.rs`. They consume this CLI; there is no bundled scheduler per harness. Build/check packages locally as described in `WORKSPACE.md`; global installation is separate.
 
 Write the plan with `to-plan`, slice the approved plan with `to-jtasks`,
 and invoke `estimate-jtasks` in a fresh configured session before starting

@@ -655,7 +655,7 @@ fn attempt(conn: &Connection, workspace: &Workspace, run: &str, id: &str) -> Res
     value["reservations"] = reservations(workspace, run, &task, Some(id))?;
     let dir = workspace.data.join("attempts").join(id);
     let mut native = Value::Null;
-    for executor in ["codex", "claude", "opencode"] {
+    for executor in crate::executors::catalog::EXECUTORS {
         let path = dir.join(format!("{executor}-observation.json"));
         match std::fs::metadata(&path) {
             Ok(_) => {

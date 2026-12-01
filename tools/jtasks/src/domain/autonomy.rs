@@ -86,6 +86,7 @@ pub fn effective(
         Executor::Codex { config } => config.permissions = permissions,
         Executor::Claude { config } => config.permissions = permissions,
         Executor::OpenCode { config } => config.permissions = permissions,
+        Executor::Agy { config } => config.permissions = permissions,
         _ => {}
     }
     let mode = mode.to_owned();

@@ -66,7 +66,7 @@ The scoped client resolves endpoint, token, task and attempt from `JTASKS_*` env
 result --receipt <unique-stable-id> --outcome completed --summary "Delivered the requested behavior; observations and limits."
 ```
 
-Use `blocked` or `failed` when appropriate. Repeating the identical receipt/payload is idempotent; stale scope or conflicting payloads are rejected. Do not print the token or copy control endpoint credentials into records. Codex and Claude may instead submit the exact adapter-supplied schema through their designated root final channel. OpenCode must use the scoped client. Native JSON/tool messages outside those channels have no authority.
+Use `blocked` or `failed` when appropriate. Repeating the identical receipt/payload is idempotent; stale scope or conflicting payloads are rejected. Do not print the token or copy control endpoint credentials into records. Codex, Claude and agy may instead submit the exact adapter-supplied schema through their designated root final channel (agy: the root result's `structured_output`; a restricted agy worker runs under `--sandbox`, which may refuse the scoped client). OpenCode must use the scoped client. Native JSON/tool messages outside those channels have no authority.
 
 Only claim checks actually observed. Judgment completion needs no invented test evidence. A completion candidate may remain awaiting its required operation; run verification may still await group/final results. The controller retires owned processes independently; accepted outcome does not authorize overlapping replacement attempts.
 

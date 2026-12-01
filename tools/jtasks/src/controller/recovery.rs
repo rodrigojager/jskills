@@ -204,6 +204,7 @@ pub fn configure(conn: &Connection, run: &str, task: &mut Task) -> Result<()> {
         Executor::Codex { .. } => "codex",
         Executor::Claude { .. } => "claude",
         Executor::OpenCode { .. } => "opencode",
+        Executor::Agy { .. } => "agy",
         _ => return Ok(()),
     };
     let resume = if kind == "infrastructure" {
@@ -225,6 +226,7 @@ pub fn configure(conn: &Connection, run: &str, task: &mut Task) -> Result<()> {
         Executor::Codex { config } => config.resume_attempt = resume,
         Executor::Claude { config } => config.resume_attempt = resume,
         Executor::OpenCode { config } => config.resume_attempt = resume,
+        Executor::Agy { config } => config.resume_attempt = resume,
         _ => {}
     }
     Ok(())
@@ -293,6 +295,7 @@ pub fn after_retire(
             ("codex-observation.json", "thread_id"),
             ("claude-observation.json", "session_id"),
             ("opencode-observation.json", "session_id"),
+            ("agy-observation.json", "conversation_id"),
         ]
     };
     for &(file, identity) in observations {

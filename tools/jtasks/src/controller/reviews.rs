@@ -755,6 +755,14 @@ pub fn validate_resolved(
             crate::executors::opencode::validate(config)?;
             ("opencode", serde_json::to_value(config)?)
         }
+        Observer::Agy { config } => {
+            ensure!(
+                config.resume_attempt.is_none(),
+                "observer must use a fresh session"
+            );
+            crate::executors::agy::validate(config)?;
+            ("agy", serde_json::to_value(config)?)
+        }
         Observer::Profile { alias, .. } => {
             anyhow::bail!("execution observer alias {alias} must be resolved before validation")
         }
@@ -1041,7 +1049,7 @@ fn launch(
         "You are a fresh execution observer, never a developer or completion checker. Read the immutable evidence below. Do not edit source, run tools, release resources, report task completion, or launch replacements. Compare previous_review with current evidence. A PID, heartbeat, timestamp, repeated old diff or unsupported worker claim alone is not progress. Consider the chosen operation schedule and plausible delay cause. Return continue with a justified finite interval, retry for normal stop-before-replace, or inconclusive. Native read-only/tool denial is not a universal OS security boundary. Do not claim unavailable evidence.\nUse only the evidence identifiers enumerated in the response schema. Explain the evidence in rationale.\nEVIDENCE:\n{}\nRESPONSE SCHEMA:\n{}\n",
         evidence, schema
     );
-    fs::write(dir.join("prompt.txt"), prompt)?;
+    fs::write(dir.join("prompt.txt"), &prompt)?;
     let (mut command, limits) = match observer {
         Observer::Codex { config } => {
             ensure!(
@@ -1130,9 +1138,25 @@ fn launch(
             crate::executors::opencode::reviewer_command(config)?,
             "standalone fresh session with native tool, MCP, skill and web search policies denied",
         ),
+        Observer::Agy { config } => {
+            // agy reads the prompt only as a stream-json message on stdin.
+            fs::write(
+                dir.join("prompt.ndjson"),
+                crate::executors::agy::stream_input(&prompt)?,
+            )?;
+            (
+                crate::executors::agy::reviewer_command(config, &dir.join("schema.json"))?,
+                "fresh session in the default request-review mode under the terminal sandbox: every action is denied and rejects the review; permission denial is not an OS sandbox",
+            )
+        }
         Observer::Profile { alias, .. } => {
             anyhow::bail!("execution observer alias {alias} was not resolved before launch")
         }
+    };
+    let stdin = if matches!(observer, Observer::Agy { .. }) {
+        "prompt.ndjson"
+    } else {
+        "prompt.txt"
     };
     // Remove all inherited scoped clients. Reviewer cannot impersonate a worker.
     for (key, _) in std::env::vars_os() {
@@ -1143,7 +1167,7 @@ fn launch(
     }
     command
         .current_dir(&workspace.checkout)
-        .stdin(File::open(dir.join("prompt.txt"))?)
+        .stdin(File::open(dir.join(stdin))?)
         .stdout(File::create(dir.join("stdout.log"))?)
         .stderr(File::create(dir.join("stderr.log"))?);
     fs::write(
@@ -1233,6 +1257,39 @@ fn response(dir: &Path, live: &Live, success: bool) -> Result<(Option<Assessment
                 "review lacks a successful root OpenCode response"
             );
             (serde_json::from_str(&text)?, false)
+        }
+        Observer::Agy { .. } => {
+            let (obs, value) = crate::executors::agy::observe(
+                dir,
+                live.work.task.as_deref().unwrap(),
+                live.work.attempt.as_deref().unwrap(),
+            )?;
+            if obs.failure_class.as_deref() == Some("transient_service_or_connection") {
+                return Ok((None, true, "native infrastructure failure".into()));
+            }
+            ensure!(
+                obs.denied_actions.is_empty(),
+                "observer attempted tool use: {}",
+                obs.denied_actions.join(", ")
+            );
+            ensure!(
+                success
+                    && obs.completed_turn
+                    && obs.protocol_error.is_none()
+                    && obs.conversation_id.is_some(),
+                "review lacks a successful root agy result"
+            );
+            // The sandboxed default mode's exact name is not pinned; an observer
+            // that skips approvals is the one thing it must never be.
+            ensure!(
+                obs.native_permissions.as_deref()
+                    != Some(crate::executors::agy::WORKER_PERMISSION_MODE),
+                "reviewer native permissions differ from invocation"
+            );
+            (
+                value.context("review lacks native structured_output")?,
+                false,
+            )
         }
         Observer::Profile { .. } => anyhow::bail!("review observer was not resolved"),
     };

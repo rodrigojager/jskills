@@ -19,6 +19,7 @@ struct Active {
     codex: bool,
     claude: bool,
     opencode: bool,
+    agy: bool,
     native: Option<super::activity::NativeCursor>,
     /// Native output is read in batches, a few times a second, not on every loop turn.
     next_native: Instant,
@@ -415,6 +416,13 @@ pub fn run_with_panel(
                             &current.id,
                         )?;
                     }
+                    if current.agy {
+                        crate::executors::agy::capture_interrupted(
+                            workspace,
+                            &current.task,
+                            &current.id,
+                        )?;
+                    }
                     store.retire_stopped(run, &current.task, &current.id, exit)?;
                 } else {
                     if current.opencode {
@@ -439,6 +447,16 @@ pub fn run_with_panel(
                     }
                     if current.claude {
                         crate::executors::claude::finish(
+                            workspace,
+                            &mut store,
+                            run,
+                            &current.task,
+                            &current.id,
+                            exit == Some(0),
+                        )?;
+                    }
+                    if current.agy {
+                        crate::executors::agy::finish(
                             workspace,
                             &mut store,
                             run,
@@ -518,6 +536,11 @@ pub fn run_with_panel(
                             crate::domain::types::Executor::OpenCode { .. }
                         ) {
                             Some("opencode")
+                        } else if matches!(
+                            task.executor,
+                            crate::domain::types::Executor::Agy { .. }
+                        ) {
+                            Some("agy")
                         } else {
                             None
                         };
@@ -542,6 +565,7 @@ pub fn run_with_panel(
                             task.executor,
                             crate::domain::types::Executor::OpenCode { .. }
                         ),
+                        agy: matches!(task.executor, crate::domain::types::Executor::Agy { .. }),
                     });
                     if let Some(executor) = executor {
                         active.last_mut().unwrap().native =

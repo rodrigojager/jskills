@@ -66,7 +66,7 @@ pub(crate) fn view_selection(
     origins: &mut BTreeMap<String, String>,
     native: &Value,
 ) {
-    let Some(agent @ ("claude" | "codex" | "opencode")) = native["kind"].as_str() else {
+    let Some(agent @ ("claude" | "codex" | "opencode" | "agy")) = native["kind"].as_str() else {
         return;
     };
     let effort_field = match agent {
@@ -160,8 +160,9 @@ pub fn validate(config: &ProfileConfig) -> Result<()> {
     }
     if let Some(executor) = &config.executor {
         ensure!(
-            matches!(executor.as_str(), "codex" | "claude" | "opencode"),
-            "known-invalid executor {executor}; expected codex, claude or opencode"
+            crate::executors::catalog::EXECUTORS.contains(&executor.as_str()),
+            "known-invalid executor {executor}; expected {}",
+            crate::executors::catalog::EXECUTOR_CHOICES
         );
     }
     if let Some(autonomy) = &config.autonomy {
@@ -342,6 +343,10 @@ pub fn resolve(
                 values["autonomy"] = serde_json::to_value(&config.permissions)?;
                 origins.insert("autonomy".into(), "task_or_supported_default".into());
             }
+            if let Executor::Agy { config } = executor {
+                values["autonomy"] = serde_json::to_value(&config.permissions)?;
+                origins.insert("autonomy".into(), "task_or_supported_default".into());
+            }
             let validation = if matches!(executor, Executor::Fixture { .. }) {
                 None
             } else {
@@ -426,14 +431,24 @@ pub(crate) fn executor_value(config: &ProfileConfig) -> Result<Value> {
         (effort, variant) => effort.as_ref().or(variant.as_ref()),
     };
     ensure!(
-        matches!(
-            config.executor.as_deref(),
-            Some("codex" | "claude" | "opencode")
-        ),
+        config
+            .executor
+            .as_deref()
+            .is_some_and(|executor| crate::executors::catalog::EXECUTORS.contains(&executor)),
         "executor {} is configured; its native adapter is not available in this build",
         config.executor.as_deref().unwrap_or_default()
     );
-    let mut value = if config.executor.as_deref() == Some("opencode") {
+    let mut value = if config.executor.as_deref() == Some("agy") {
+        // Shared alias shape: model required, provider kept but ignored by the
+        // adapter, effort (or variant) passed as --effort.
+        ensure!(
+            config.native_profile.is_none() && config.native_agent.is_none(),
+            "agy adapter has no native_profile or native_agent"
+        );
+        let model = config.model.as_deref().context("agy requires a model")?;
+        json!({"kind":"agy","model":model,"provider":config.provider,"effort":choice,
+            "permissions":config.autonomy.as_deref().unwrap_or("autonomous")})
+    } else if config.executor.as_deref() == Some("opencode") {
         ensure!(
             config.native_profile.is_none(),
             "OpenCode adapter requires native_agent instead of native_profile"

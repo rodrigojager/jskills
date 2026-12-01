@@ -162,6 +162,7 @@ impl NativeCursor {
         let key = match executor {
             "claude" => "session_id",
             "codex" => "resume_thread",
+            "agy" => "resume_conversation",
             _ => "resume_session",
         };
         Ok(Self {
@@ -277,32 +278,52 @@ impl NativeCursor {
     }
     fn normalize(&mut self) -> Event {
         let value: Value = serde_json::from_slice(&self.pending).unwrap_or(Value::Null);
-        let typ = value["type"].as_str().unwrap_or("");
+        // agy names its record kind `event`; the others use `type`.
+        let typ = if self.executor == "agy" {
+            value["event"].as_str()
+        } else {
+            value["type"].as_str()
+        }
+        .unwrap_or("");
         let mut actor = Actor::Unattributed;
         let mut kind = Kind::Other;
         let mut content = None;
         let mut severity = Severity::Info;
-        let child = value
-            .get("parent_tool_use_id")
-            .is_some_and(|v| !v.is_null())
-            || value.get("parentID").is_some_and(|v| !v.is_null());
         let session = match self.executor {
             "codex" if typ == "thread.started" => value["thread_id"].as_str(),
             "claude" => value["session_id"].as_str(),
             "opencode" => value["sessionID"].as_str(),
+            "agy" => match typ {
+                "init" => value["conversation_id"].as_str(),
+                "step_update" => value["step_update"]["conversation_id"].as_str(),
+                "result" => value["result"]["conversation_id"].as_str(),
+                _ => None,
+            },
             _ => None,
         }
         .filter(|s| !s.is_empty());
+        // An agy step from another conversation belongs to a helper (subagent).
+        let child = value
+            .get("parent_tool_use_id")
+            .is_some_and(|v| !v.is_null())
+            || value.get("parentID").is_some_and(|v| !v.is_null())
+            || (self.executor == "agy"
+                && typ == "step_update"
+                && self.session.is_some()
+                && session != self.session.as_deref());
+        // Claude and agy name their exact session in an initialization record.
+        let initializes = match self.executor {
+            "claude" => typ == "system" && value["subtype"] == "init",
+            "agy" => typ == "init",
+            _ => true,
+        };
         if !child {
             if let Some(id) = session {
                 if self.expected.as_deref().is_some_and(|e| e != id)
                     || self.session.as_deref().is_some_and(|e| e != id)
                 {
                     self.invalid_identity = true;
-                } else if self.executor != "claude"
-                    || (typ == "system" && value["subtype"] == "init")
-                    || self.session.is_some()
-                {
+                } else if initializes || self.session.is_some() {
                     self.session = Some(id.to_owned());
                 }
             }
@@ -386,6 +407,22 @@ impl NativeCursor {
                         .is_some_and(|id| id.as_str() != session)
                 {
                     actor = Actor::Unattributed;
+                }
+            }
+            "agy" => {
+                let step = &value["step_update"];
+                if typ == "result" && value["result"]["status"] != "SUCCESS" {
+                    severity = Severity::Error;
+                }
+                if typ == "step_update" {
+                    match step["step_type"].as_str() {
+                        Some("tool") => kind = Kind::Tool,
+                        Some("agent_response") => {
+                            kind = Kind::Message;
+                            content = step["text_delta"].as_str().map(str::to_owned);
+                        }
+                        _ => {}
+                    }
                 }
             }
             _ => {}

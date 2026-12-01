@@ -235,7 +235,9 @@ function projectTabs(tasks,control) {
 //   actions.agentsList()            -> {run, aliases:[{alias, role, tasks, states, configuration, source}]}
 //   actions.agentsChoices(executor, refresh?) -> {executor, catalogue, models, in_use, efforts, free_text}
 //   actions.agentsSet({alias, executor?, provider?, model?, effort?})
-const EXECUTORS = ['claude', 'codex', 'opencode'];
+const EXECUTORS = ['claude', 'codex', 'opencode', 'agy'];
+// agy ignores provider; a new agy selection shows the shared alias default.
+const DEFAULT_PROVIDERS = {agy: 'google'};
 function browserActions() {
   const token = document.querySelector('meta[name=jtasks-token]')?.content;
   if (!token || token.startsWith('@@')) return {}; // an unsubstituted placeholder is no token
@@ -423,7 +425,7 @@ async function agentsDialog(control, opener) {
       const c = await choices(selected);
       if (revision !== loadRevision) return;
       catalogue = c;
-      provider.value = same ? cfg.provider || '' : '';
+      provider.value = same ? cfg.provider || '' : DEFAULT_PROVIDERS[selected] || '';
       fill(providerOptions, c.providers || []);
       freeModel.value = same ? cfg.model || '' : '';
       refreshModels(same ? cfg.model : undefined);

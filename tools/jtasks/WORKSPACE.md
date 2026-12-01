@@ -61,6 +61,7 @@ parallel capacities and other completion policies arrive in later increments.
 
 ## Allowed Markdown files
 - `README.md`
+- `CHANGELOG.md` (root only: one entry per approved delivery)
 - `AGENTS.md` (root, and folders with their own rules, up to the second level)
 - `WORKSPACE.md` (root only)
 - `orca-plugin/README.md`

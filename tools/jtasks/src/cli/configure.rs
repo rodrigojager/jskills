@@ -50,6 +50,7 @@ const OTHER_EFFORTS: [&str; 6] = ["none", "minimal", "low", "medium", "high", "x
 fn efforts(executor: &str) -> &'static [&'static str] {
     match executor {
         "claude" => &CLAUDE_EFFORTS,
+        "agy" => &crate::executors::agy::EFFORTS,
         "opencode" => &[],
         _ => &OTHER_EFFORTS,
     }
@@ -173,6 +174,10 @@ pub fn choices(workspace: &Workspace, executor: &str, refresh: bool) -> Result<V
     };
     if executor == "claude" {
         providers.extend(["anthropic", "bedrock", "vertex", "foundry"].map(str::to_string));
+    }
+    if executor == "agy" {
+        // Shown for the shared alias shape; the agy adapter ignores provider.
+        providers.push("google".into());
     }
     for (config, _) in profiles::aliases(workspace)?.values() {
         if config.executor.as_deref() == Some(executor) {
@@ -395,7 +400,7 @@ fn menu(
     let Some(alias) = alias else {
         bail!("unknown alias {answer}");
     };
-    let Some(executor) = ask(input, out, "Agent (claude, codex, opencode):")? else {
+    let Some(executor) = ask(input, out, "Agent (claude, codex, opencode, agy):")? else {
         return cancelled(out);
     };
     let offered = choices(workspace, &executor, false)?;

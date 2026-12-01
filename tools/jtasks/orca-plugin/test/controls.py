@@ -32,7 +32,8 @@ ALIASES = {'run': 'megalinter-parity', 'aliases': [
 CHOICES = {
     'claude': {'executor': 'claude', 'catalogue': 'available', 'models': ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'], 'in_use': [], 'efforts': ['low', 'medium', 'high', 'xhigh', 'max'], 'free_text': False},
     'codex': {'executor': 'codex', 'catalogue': 'available', 'models': ['gpt-6.1-sol', 'gpt-6.1-sol-mini'], 'in_use': [], 'efforts': ['low', 'medium', 'high'], 'free_text': False},
-    'opencode': {'executor': 'opencode', 'catalogue': 'unavailable', 'models': [], 'in_use': [], 'efforts': [], 'free_text': True}}
+    'opencode': {'executor': 'opencode', 'catalogue': 'unavailable', 'models': [], 'in_use': [], 'efforts': [], 'free_text': True},
+    'agy': {'executor': 'agy', 'catalogue': 'available', 'models': ['gemini-4-neon-low', 'gemini-4-neon-high'], 'providers': ['google'], 'in_use': [], 'efforts': ['low', 'medium', 'high', 'xhigh', 'max'], 'free_text': False}}
 
 
 def status():
@@ -214,6 +215,18 @@ try:
         assert STATE['sets'][-1]['alias'] == 'observer' and STATE['sets'][-1]['actor'] == 'web-dashboard'
         assert STATE['sets'][-1]['provider'] == 'company-ai' and STATE['sets'][-1]['effort'] == 'priority'
         assert STATE['sets'][-1]['model'] == 'vendor/haiku'
+        # A new agy selection starts with the shared alias default provider, which agy ignores.
+        agents.click()
+        editor = page.get_by_role('dialog', name='Agents of megalinter-parity')
+        expect(editor.locator('.alias')).to_have_count(3, timeout=10000)
+        editor.get_by_label('Agent of observer').select_option('agy')
+        expect(editor.get_by_label('Provider of observer')).to_have_value('google')
+        editor.get_by_label('Model of observer').select_option('gemini-4-neon-low')
+        editor.get_by_label('Effort of observer').select_option('high')
+        editor.get_by_role('button', name='Save').click()
+        expect(page.get_by_role('dialog')).to_have_count(0)
+        last = STATE['sets'][-1]
+        assert (last['executor'], last['provider'], last['model'], last['effort']) == ('agy', 'google', 'gemini-4-neon-low', 'high'), last
         agents.click()
         editor = page.get_by_role('dialog', name='Agents of megalinter-parity')
         editor.get_by_label('Model of deep').select_option('claude-haiku-5-5')

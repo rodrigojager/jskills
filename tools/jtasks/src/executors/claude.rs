@@ -3,7 +3,7 @@
 //! Only a root result's structured_output is a native designated submission.
 use crate::{
     domain::types::{Receipt, Task},
-    read::output::{Record, Records},
+    read::output::{Record, Records, Utf8Checked},
     storage::{Store, Workspace},
 };
 use anyhow::{Context, Result, ensure};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
-    io::{self, BufReader, Read},
+    io::{BufReader, Read},
     net::SocketAddr,
     path::{Path, PathBuf},
     process::Command,
@@ -315,55 +315,10 @@ enum ToolResultTag {
     ToolResult,
 }
 
-/// JSON text is UTF-8, but serde skips ignored strings without checking it;
-/// this checks every byte of the record as it streams through.
-struct Utf8Checked<R> {
-    inner: R,
-    character: [u8; 4],
-    filled: usize,
-    failed: bool,
-}
-
-impl<R: Read> Read for Utf8Checked<R> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        // The decoder may read again after an error; the verdict stays.
-        if !self.failed {
-            let read = self.inner.read(buffer)?;
-            self.failed = read == 0 && self.filled != 0;
-            for &byte in &buffer[..read] {
-                if self.failed {
-                    break;
-                }
-                if self.filled == 0 && byte.is_ascii() {
-                    continue;
-                }
-                self.character[self.filled] = byte;
-                self.filled += 1;
-                let width = self.character[0].leading_ones() as usize;
-                if !(2..=4).contains(&width) {
-                    self.failed = true;
-                } else if self.filled == width {
-                    self.failed = std::str::from_utf8(&self.character[..width]).is_err();
-                    self.filled = 0;
-                }
-            }
-            if !self.failed {
-                return Ok(read);
-            }
-        }
-        Err(io::Error::new(io::ErrorKind::InvalidData, "invalid UTF-8"))
-    }
-}
-
 /// Stream one newline-terminated record; `None` unless all of it is a tool
 /// result echo followed only by whitespace.
 fn oversized_tool_result(span: impl Read) -> Option<OversizedToolResult> {
-    let mut input = Utf8Checked {
-        inner: span,
-        character: [0; 4],
-        filled: 0,
-        failed: false,
-    };
+    let mut input = Utf8Checked::new(span);
     let mut decoder = serde_json::Deserializer::from_reader(&mut input);
     let record = OversizedToolResult::deserialize(&mut decoder).ok()?;
     decoder.end().ok()?;

@@ -65,6 +65,10 @@ pub enum Observer {
         #[serde(flatten)]
         config: crate::executors::opencode::OpenCodeConfig,
     },
+    Agy {
+        #[serde(flatten)]
+        config: crate::executors::agy::AgyConfig,
+    },
     /// A jtasks alias, resolved from the project's aliases when a review is due.
     Profile {
         alias: String,
@@ -74,7 +78,7 @@ pub enum Observer {
 }
 
 /// Executors the execution observer has a read-only protocol for.
-pub const OBSERVER_EXECUTORS: &[&str] = &["codex", "claude", "opencode"];
+pub const OBSERVER_EXECUTORS: &[&str] = &["codex", "claude", "opencode", "agy"];
 
 /// An observer alias that exists now and names an executor the observer does
 /// not support is refused at import; a missing alias is resolved at review time.

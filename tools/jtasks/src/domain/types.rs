@@ -81,6 +81,10 @@ pub enum Executor {
         #[serde(flatten)]
         config: crate::executors::opencode::OpenCodeConfig,
     },
+    Agy {
+        #[serde(flatten)]
+        config: crate::executors::agy::AgyConfig,
+    },
     Fixture {
         outcome: FixtureOutcome,
         #[serde(default)]

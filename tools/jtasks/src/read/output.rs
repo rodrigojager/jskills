@@ -105,6 +105,60 @@ impl<R: BufRead> Records<R> {
     }
 }
 
+/// JSON text is UTF-8, but serde skips ignored strings without checking it;
+/// this checks every byte of a record as it streams through.
+pub(crate) struct Utf8Checked<R> {
+    inner: R,
+    character: [u8; 4],
+    filled: usize,
+    failed: bool,
+}
+
+impl<R> Utf8Checked<R> {
+    pub(crate) fn new(inner: R) -> Self {
+        Self {
+            inner,
+            character: [0; 4],
+            filled: 0,
+            failed: false,
+        }
+    }
+}
+
+impl<R: Read> Read for Utf8Checked<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        // The decoder may read again after an error; the verdict stays.
+        if !self.failed {
+            let read = self.inner.read(buffer)?;
+            self.failed = read == 0 && self.filled != 0;
+            for &byte in &buffer[..read] {
+                if self.failed {
+                    break;
+                }
+                if self.filled == 0 && byte.is_ascii() {
+                    continue;
+                }
+                self.character[self.filled] = byte;
+                self.filled += 1;
+                let width = self.character[0].leading_ones() as usize;
+                if !(2..=4).contains(&width) {
+                    self.failed = true;
+                } else if self.filled == width {
+                    self.failed = std::str::from_utf8(&self.character[..width]).is_err();
+                    self.filled = 0;
+                }
+            }
+            if !self.failed {
+                return Ok(read);
+            }
+        }
+        Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "invalid UTF-8",
+        ))
+    }
+}
+
 impl<R: BufRead + Seek> Records<R> {
     /// Revisit the latest record on the same capture, without changing provenance.
     pub(crate) fn revisit<T>(

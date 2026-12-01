@@ -139,10 +139,15 @@ struct Cache {
     schema_version: u32,
     snapshots: Vec<Snapshot>,
 }
+/// Every native executor this build has an adapter for, in display order.
+pub const EXECUTORS: [&str; 4] = ["codex", "claude", "opencode", "agy"];
+/// `EXECUTORS` as error-message prose.
+pub const EXECUTOR_CHOICES: &str = "codex, claude, opencode or agy";
+
 pub fn name(executor: &str) -> Result<()> {
     ensure!(
-        ["codex", "claude", "opencode"].contains(&executor),
-        "known-invalid executor; expected codex, claude or opencode"
+        EXECUTORS.contains(&executor),
+        "known-invalid executor; expected {EXECUTOR_CHOICES}"
     );
     Ok(())
 }
@@ -367,8 +372,19 @@ pub fn default_choices(
     if !force && cached.as_ref().is_some_and(is_reusable) {
         return Ok(cached);
     }
-    let snapshot = refresh(executor, scope, Duration::from_secs(3), None)?;
+    let snapshot = refresh(executor, scope, probe_timeout(executor), None)?;
     Ok(Some(save(workspace, snapshot, false)?))
+}
+
+/// Per-probe limit when the caller sets none. `agy models` asks the account's
+/// service over the network (about 2 s observed on 1.5.20), so agy gets more
+/// room than the local catalogs of the other executors.
+pub fn probe_timeout(executor: &str) -> Duration {
+    if executor == "agy" {
+        Duration::from_secs(8)
+    } else {
+        Duration::from_secs(3)
+    }
 }
 pub fn unavailable(executor: &str, scope: Scope) -> Snapshot {
     Snapshot {
@@ -405,6 +421,8 @@ fn options(executor: &str) -> Vec<String> {
         "codex" => fields.extend(["effort", "native_profile"]),
         "claude" => fields.extend(["effort", "native_agent"]),
         "opencode" => fields.extend(["variant", "native_agent"]),
+        // provider stays accepted for the shared alias shape; the adapter ignores it.
+        "agy" => fields.push("effort"),
         _ => {}
     }
     fields.into_iter().map(str::to_string).collect()
@@ -803,6 +821,45 @@ fn opencode_models(
     Ok(())
 }
 
+/// `agy models` (1.5.20) prints `id<TAB>display name` per line after a
+/// `Fetching available models...` line. It asks the signed-in account's
+/// service, so it needs network; it never starts a conversation.
+fn agy_models(snapshot: &mut Snapshot, timeout: Duration) -> std::result::Result<(), &'static str> {
+    let output = probe(
+        command("agy", &snapshot.scope).map_err(|_| "unsupported_launcher")?,
+        &["models"],
+        timeout,
+    )?;
+    for line in output.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if line.starts_with("Fetching available models") {
+            continue;
+        }
+        let (model, _display) = line.split_once('\t').ok_or("capture_incomplete")?;
+        if !selector(model) {
+            return Err("capture_incomplete");
+        }
+        snapshot.choices.push(Choice {
+            field: "model".into(),
+            value: model.into(),
+            provider: None,
+            model: None,
+        });
+    }
+    if snapshot.choices.is_empty() {
+        return Err("capture_incomplete");
+    }
+    for effort in super::agy::EFFORTS {
+        snapshot.choices.push(Choice {
+            field: "effort".into(),
+            value: effort.into(),
+            provider: None,
+            model: None,
+        });
+    }
+    snapshot.complete.extend(["model".into(), "effort".into()]);
+    Ok(())
+}
+
 pub fn refresh(
     executor: &str,
     scope: Scope,
@@ -840,6 +897,9 @@ pub fn refresh(
         let supported = match executor {
             "codex" => parts[0] > 0 || parts[1] >= 169,
             "claude" | "opencode" => parts[0] >= 2,
+            // Print-mode stream-json input/output, --json-schema and
+            // --conversation were checked on 1.5.20.
+            "agy" => parts[0] > 1 || (parts[0] == 1 && parts[1] >= 5),
             _ => false,
         };
         if !supported {
@@ -880,6 +940,7 @@ pub fn refresh(
         let result = match executor {
             "codex" => codex_models(&mut snapshot, provider, timeout),
             "opencode" => opencode_models(&mut snapshot, timeout),
+            "agy" => agy_models(&mut snapshot, timeout),
             // Installed Claude help exposes no metadata-only model/agent list;
             // `agents` manages background sessions, not reusable agent names.
             _ => Err("native_interface_unavailable"),
@@ -980,6 +1041,8 @@ pub fn validate_values(
     if let Some(effort) = values["effort"].as_str() {
         let choices: &[&str] = if executor == "claude" {
             &["low", "medium", "high", "xhigh", "max"]
+        } else if executor == "agy" {
+            &super::agy::EFFORTS
         } else {
             &["none", "minimal", "low", "medium", "high", "xhigh"]
         };
@@ -1012,9 +1075,18 @@ pub fn validate_values(
             );
         }
     }
+    if executor == "agy"
+        && let Some(provider) = values["provider"].as_str()
+    {
+        ensure!(selector(provider), "known-invalid agy provider");
+    }
     let mut unknown = vec![];
     for field in FIELDS {
         if !supported.iter().any(|s| s == field) {
+            continue;
+        }
+        // agy ignores provider, so it can be neither known nor unknown.
+        if executor == "agy" && field == "provider" {
             continue;
         }
         let value = values[field].as_str();
@@ -1030,10 +1102,11 @@ pub fn validate_values(
         if let Some(catalog) = &snapshot {
             let fresh = now() < catalog.expires_at();
             ensure!(
-                !(fresh || matches!(catalog.source, Source::ExplicitSnapshot)) || !catalog
-                    .known_invalid
-                    .iter()
-                    .any(|c| matches(c, field, value, values)),
+                !(fresh || matches!(catalog.source, Source::ExplicitSnapshot))
+                    || !catalog
+                        .known_invalid
+                        .iter()
+                        .any(|c| matches(c, field, value, values)),
                 "known-invalid cached {field}"
             );
             let relevant = catalog.provider_scope.as_deref().is_none_or(|p| {

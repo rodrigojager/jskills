@@ -23,8 +23,9 @@ pub struct Catalog {
     /// Optional identity for an independently cached configuration.
     #[arg(long, default_value = "native-default")]
     pub scope: String,
-    #[arg(long, default_value_t=3000, value_parser=clap::value_parser!(u64).range(50..=10000))]
-    pub timeout_ms: u64,
+    /// Per-probe limit; defaults to 3000, or 8000 for agy (its model list needs network).
+    #[arg(long, value_parser=clap::value_parser!(u64).range(50..=10000))]
+    pub timeout_ms: Option<u64>,
     #[arg(long)]
     pub provider: Option<String>,
     #[arg(long)]
@@ -46,7 +47,7 @@ pub fn view(snapshot: Snapshot) -> Value {
     } else {
         "cached_fresh"
     };
-    json!({"snapshot":snapshot,"freshness":freshness,"supported_options_scope":"jtasks adapter; native_flags are observed help only", "configuration_fingerprint":"unavailable; scope identity is caller-managed", "access":"not_verified; catalog membership does not authorize an account", "metadata_helpers":"explicit refresh only; owned bounded helpers retired before return", "metadata_interfaces":{"codex":"App Server stdio model/list; --provider selects configured provider, otherwise native default", "opencode":"models --standalone; project-scoped provider/model identifiers", "claude":"installed help has no metadata-only model/reusable-agent catalog; agents manages background sessions"}})
+    json!({"snapshot":snapshot,"freshness":freshness,"supported_options_scope":"jtasks adapter; native_flags are observed help only", "configuration_fingerprint":"unavailable; scope identity is caller-managed", "access":"not_verified; catalog membership does not authorize an account", "metadata_helpers":"explicit refresh only; owned bounded helpers retired before return", "metadata_interfaces":{"codex":"App Server stdio model/list; --provider selects configured provider, otherwise native default", "opencode":"models --standalone; project-scoped provider/model identifiers", "claude":"installed help has no metadata-only model/reusable-agent catalog; agents manages background sessions", "agy":"models; signed-in account model ids (the reasoning level is part of the id), needs network; provider is ignored"}})
 }
 pub fn execute(workspace: &Workspace, args: Catalog) -> Result<i32> {
     catalog::name(&args.executor)?;
@@ -69,7 +70,9 @@ pub fn execute(workspace: &Workspace, args: Catalog) -> Result<i32> {
             catalog::refresh(
                 &args.executor,
                 scope,
-                Duration::from_millis(args.timeout_ms),
+                args.timeout_ms
+                    .map(Duration::from_millis)
+                    .unwrap_or_else(|| catalog::probe_timeout(&args.executor)),
                 args.provider.as_deref(),
             )?,
             false,
@@ -109,7 +112,7 @@ pub fn execute(workspace: &Workspace, args: Catalog) -> Result<i32> {
 }
 pub fn executors(workspace: &Workspace) -> Result<Value> {
     let mut snapshots = vec![];
-    for executor in ["codex", "claude", "opencode"] {
+    for executor in catalog::EXECUTORS {
         let scope = catalog::scope(workspace, executor, &[], "native-default");
         snapshots.push(view(
             catalog::read(workspace, executor, &scope)?
