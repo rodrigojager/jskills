@@ -31,6 +31,8 @@ fn mapped(id: &str) -> Value {
     let mut t = task(id, &[], "completed", "Designated batch result");
     t["requirements"] = json!(["R"]);
     t["admission"] = json!({"resources":["batch/shared"]});
+    // The worker repairs the failed check through its own stage here.
+    t["recovery"] = json!({"repair_failed_checks": false});
     t
 }
 

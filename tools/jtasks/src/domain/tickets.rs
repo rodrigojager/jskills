@@ -285,6 +285,82 @@ fn operator_notes(conn: &Connection, run: &str, task: &str, attempt: &str) -> Re
     Ok(out)
 }
 
+/// The required checks this attempt was started to repair: the controller
+/// started it because they failed after the task completed. Empty otherwise.
+fn failed_checks(
+    conn: &Connection,
+    workspace: &Workspace,
+    plan: &Plan,
+    run: &str,
+    task: &str,
+) -> Result<String> {
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='operation_repair_attempts')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !exists {
+        return Ok(String::new());
+    }
+    let mut query = conn.prepare("SELECT r.operation_id,r.failed_command_id,m.exit_code,m.state,m.reason FROM operation_repair_attempts r LEFT JOIN managed_commands m ON m.id=r.failed_command_id WHERE r.run_id=?1 AND r.task_id=?2 AND r.state='repairing' ORDER BY r.rowid")?;
+    let rows = query
+        .query_map([run, task], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<i32>>(2)?,
+                r.get::<_, Option<String>>(3)?,
+                r.get::<_, Option<String>>(4)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if rows.is_empty() {
+        return Ok(String::new());
+    }
+    let mut out = String::from(
+        "\n## Failed checks to repair\nThe controller started this attempt because these required checks failed after this task had completed. This attempt is their repair, already charged as one work retry of this task. Read each check's output, find the cause in the work and fix it; then run the same command yourself with `jtasks exec run` until it passes, and submit `completed` with what you changed. After you submit, the controller runs each check again, then the checks that wait for it. Do not call `operations repair-begin` for these checks. If a check failed because of the environment and not the work, change nothing, say so in your summary and submit `completed` once the command passes; if it cannot pass for a reason outside the work, submit `blocked` with that reason.\n",
+    );
+    for (operation, command, exit, state, reason) in rows {
+        let Some(op) = plan.operations.iter().find(|op| op.id == operation) else {
+            continue;
+        };
+        let invocation = &op.initial;
+        let mut line = std::iter::once(invocation.program.as_str())
+            .chain(invocation.args.iter().map(String::as_str))
+            .map(|part| {
+                if part.contains(char::is_whitespace) {
+                    format!("\"{part}\"")
+                } else {
+                    part.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        if let Some(script) = &invocation.script {
+            let _ = write!(line, " \"{script}\"");
+        }
+        let cwd = if invocation.cwd.is_absolute() {
+            invocation.cwd.clone()
+        } else {
+            workspace.checkout.join(&invocation.cwd)
+        };
+        let ended = match (state.as_deref(), exit, reason.as_deref()) {
+            (Some("stopped"), _, Some("command_deadline")) => "stopped at its deadline".to_owned(),
+            (_, Some(code), _) => format!("exit {code}"),
+            _ => "no exit code".to_owned(),
+        };
+        let output = workspace.data.join("commands").join(&command);
+        let _ = writeln!(
+            out,
+            "\n### Check `{operation}`\n- Command: `{line}` in `{}`\n- Failed: {ended} (command {command})\n- Output: `{}` and `{}`, or `jtasks exec output {command} --stream stderr --text` (and `--stream stdout`)",
+            cwd.display(),
+            output.join("stdout.log").display(),
+            output.join("stderr.log").display()
+        );
+    }
+    Ok(out)
+}
+
 /// Called after durable launch intent and before spawning any worker.
 pub fn write_attempt_ticket(workspace: &Workspace, task: &Task, attempt: &str) -> Result<PathBuf> {
     crate::domain::validation::identifier(attempt)?;
@@ -336,8 +412,9 @@ pub fn write_attempt_ticket(workspace: &Workspace, task: &Task, attempt: &str) -
     fs::write(
         &path,
         format!(
-            "{}{}\n{}\n## Effective autonomy: {mode}\n{instructions}\nNative permissions are not an OS sandbox. Scope, required outcomes and budgets remain enforced. Do not invent credentials or facts. Native helper policy inheritance is harness-managed and not guaranteed by jtasks. Keep private reasoning and secrets out of records.\n\n{LONG_COMMANDS}\n\nSame-task explicit decisions/questions/answers (journal sequence; attributable claims):\n```json\n{}\n```\n",
+            "{}{}{}\n{}\n## Effective autonomy: {mode}\n{instructions}\nNative permissions are not an OS sandbox. Scope, required outcomes and budgets remain enforced. Do not invent credentials or facts. Native helper policy inheritance is harness-managed and not guaranteed by jtasks. Keep private reasoning and secrets out of records.\n\n{LONG_COMMANDS}\n\nSame-task explicit decisions/questions/answers (journal sequence; attributable claims):\n```json\n{}\n```\n",
             render(&plan, task, attempt, &facts),
+            failed_checks(&conn, workspace, &plan, &run, &task.id)?,
             progress_records(&plan, &run),
             operator_notes(&conn, &run, &task.id, attempt)?,
             serde_json::to_string_pretty(&same_task)?

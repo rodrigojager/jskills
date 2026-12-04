@@ -67,6 +67,26 @@ fn append(
     tx.commit()?;
     Ok(false)
 }
+/// A decision the controller itself took about a task, listed with the workers'
+/// decisions. Runs inside the caller's transaction; the attempt is the one the
+/// decision is about.
+pub fn record_controller(
+    conn: &Connection,
+    run: &str,
+    task: &str,
+    attempt: &str,
+    id: &str,
+    payload: &Value,
+) -> Result<()> {
+    crate::domain::validation::identifier(id)?;
+    let payload = serde_json::to_string(payload)?;
+    conn.execute(
+        "INSERT INTO journal(run_id,task_id,attempt_id,event,detail) VALUES(?1,?2,?3,'autonomous_decision',?4)",
+        params![run, task, attempt, payload],
+    )?;
+    conn.execute("INSERT INTO autonomy_requests(request_id,run_id,task_id,attempt_id,event,payload,sequence) VALUES(?1,?2,?3,?4,'autonomous_decision',?5,?6)",params![id,run,task,attempt,payload,conn.last_insert_rowid()])?;
+    Ok(())
+}
 fn worker(conn: &Connection, run: &str, task: &str, attempt: &str) -> Result<Value> {
     let profile:String=conn.query_row("SELECT effective_profile FROM attempts WHERE id=?1 AND run_id=?2 AND task_id=?3 AND state='running'",[attempt,run,task],|r|r.get(0)).context("request must designate the active task attempt")?;
     Ok(serde_json::from_str(&profile)?)

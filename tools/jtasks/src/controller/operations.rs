@@ -191,8 +191,11 @@ pub fn explain(conn: &Connection, run: &str) -> Result<Vec<String>> {
                 let exit =
                     exit.map_or_else(|| "no exit code".to_owned(), |code| format!("exit {code}"));
                 let command = command.as_deref().unwrap_or("none");
+                let controller = super::check_repair::explain(conn, run, op)?
+                    .map(|note| format!(" {note}"))
+                    .unwrap_or_default();
                 format!(
-                    "required operation {id} failed ({exit}, command {command}); its repair task {repair} is {task_state}. Environment fault: `jtasks operations rerun --run {run} --operation {id} --reason \"<what was wrong>\"`. Work fault fixed in the tree: `jtasks operations inputs-changed --run {run} --request-id <new id> --revision <new revision> --input <changed path> --reason \"<the fix>\"`, then `jtasks operations rerun --run {run} --operation <first invalidated check> --reason \"<the fix>\"`.",
+                    "required operation {id} failed ({exit}, command {command}); its repair task {repair} is {task_state}.{controller} Environment fault: `jtasks operations rerun --run {run} --operation {id} --reason \"<what was wrong>\"`. Work fault fixed in the tree: `jtasks operations inputs-changed --run {run} --request-id <new id> --revision <new revision> --input <changed path> --reason \"<the fix>\"`, then `jtasks operations rerun --run {run} --operation <first invalidated check> --reason \"<the fix>\"`.",
                     id = op.id,
                     task_state = state(&tasks, repair),
                 )
@@ -264,6 +267,9 @@ pub fn tick(
     // Bind exactly one stable initial request to each logical operation. A restart
     // reuses the persisted handle; unknown custody remains blocked for intervention.
     let mut progressed = reconcile(store, run)?;
+    // A required check failed by the work starts a repair of its responsible
+    // task; a completed repair requeues the check. Both before the maps below.
+    progressed |= super::check_repair::tick(workspace, store, run, &plan)?;
     let mut operations = states(store, run, "operations")?;
     // Blocked only by producer states (no command ever started): such an
     // operation becomes pending again once no need is impossible any more.

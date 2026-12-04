@@ -27,9 +27,15 @@ fn check(id: &str, input: &str, fail: bool) -> Value {
     initial["cwd"] = json!(".");
     json!({"id":id,"stage":{"kind":"final","tasks":["A"]},"required":true,"revision":"r1","inputs":[input],"initial":initial,"repair_task":"A"})
 }
+/// These scenarios exercise the worker's own repair stage and the operator path,
+/// so the controller does not start repair attempts by itself.
+fn operator_repairs(mut task: Value) -> Value {
+    task["recovery"] = json!({"repair_failed_checks": false});
+    task
+}
 fn import(f: &Fixture, operations: Value) {
     let path = f.root.join("plan.json");
-    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[task("A",&[],"completed","implementation finished")],"operations":operations})).unwrap()).unwrap();
+    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[operator_repairs(task("A",&[],"completed","implementation finished"))],"operations":operations})).unwrap()).unwrap();
     let result = f.call(&["import", path.to_str().unwrap(), "--run", "demo"]);
     assert!(
         result.status.success(),
@@ -308,7 +314,7 @@ fn task_local_failure_defaults_to_its_own_worker_without_relaunching_development
     op["stage"] = json!({"kind":"task","task":"A"});
     op.as_object_mut().unwrap().remove("repair_task");
     let path = f.root.join("plan.json");
-    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"task","tasks":[task("A",&[],"completed","candidate")],"operations":[op]})).unwrap()).unwrap();
+    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"task","tasks":[operator_repairs(task("A",&[],"completed","candidate"))],"operations":[op]})).unwrap()).unwrap();
     call(&f, &["import", path.to_str().unwrap(), "--run", "demo"]);
     assert_eq!(f.call(&["run", "--run", "demo"]).status.code(), Some(3));
     let before = f.snapshot();
@@ -639,6 +645,10 @@ fn operator_fix_rechecks_invalidated_final_gates_without_a_worker() {
         ),
         "{explained}"
     );
+    assert!(
+        explained.contains("The controller repairs no check of A by itself (its `recovery.repair_failed_checks` is false)."),
+        "{explained}"
+    );
     let before = f.snapshot();
     assert_eq!(before["tasks"][0]["state"], "completed");
     let ledger = before["operations"][1]["repair"]["shared_ledger"].clone();
@@ -745,7 +755,7 @@ fn rerun_refuses_worker_scope_running_checks_and_exhausted_infrastructure() {
     slow["cwd"] = json!(".");
     let path = f.root.join("plan.json");
     let mut owner = task("A", &[], "completed", "implementation finished");
-    owner["recovery"] = json!({"infrastructure_retries":1});
+    owner["recovery"] = json!({"infrastructure_retries":1,"repair_failed_checks":false});
     fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[owner],"operations":[{"id":"check","stage":{"kind":"final","tasks":["A"]},"required":true,"revision":"r1","inputs":["src/"],"initial":slow,"repair_task":"A"}]})).unwrap()).unwrap();
     call(&f, &["import", path.to_str().unwrap(), "--run", "demo"]);
     let mut controller = Server(
@@ -797,4 +807,220 @@ fn rerun_refuses_worker_scope_running_checks_and_exhausted_infrastructure() {
         snapshot["operations"][0]["repair"]["shared_ledger"]["work"],
         0
     );
+}
+
+fn final_plan(f: &Fixture, owner: Value, operations: Value) {
+    let path = f.root.join("plan.json");
+    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[owner],"operations":operations})).unwrap()).unwrap();
+    call(f, &["import", path.to_str().unwrap(), "--run", "demo"]);
+}
+fn decisions(f: &Fixture) -> String {
+    let output = f.call(&["decisions", "list", "--run", "demo"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+fn commands(snapshot: &Value, index: usize) -> usize {
+    snapshot["operations"][index]["repair"]["commands"]
+        .as_array()
+        .unwrap()
+        .len()
+}
+
+/// The case observed on 2026-12-04, now handled by the controller itself: the final
+/// gates check -> test -> e2e -> docker -> dotnet, docker fails because of the work
+/// after the repair task completed. The controller starts a repair attempt of that
+/// task, charged as one work retry; the repaired tree passes, and docker and the
+/// gate it blocked run again. The gates that had passed are not rerun.
+#[test]
+fn controller_starts_a_repair_attempt_for_a_gate_failed_by_the_work() {
+    let f = Fixture::new();
+    let mut gates = Vec::new();
+    let names = ["check", "test", "e2e", "docker", "dotnet"];
+    for (index, id) in names.iter().enumerate() {
+        let mut gate = check(id, "src/", *id == "docker");
+        if index > 0 {
+            gate["depends_on"] = json!([{"kind":"operation","id":names[index - 1]}]);
+        }
+        gates.push(gate);
+    }
+    let mut owner = task("A", &[], "completed", "review finished");
+    // Long enough for this test to fix the tree while the repair attempt works.
+    owner["executor"]["delay_ms"] = json!(1500);
+    final_plan(&f, owner, json!(gates));
+    let mut controller = Server(
+        f.command()
+            .args(["run", "--run", "demo"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let repairing = f.await_status(|s| {
+        s["tasks"][0]["attempts"].as_array().unwrap().len() == 2
+            && s["tasks"][0]["state"] == "running"
+    });
+    assert_eq!(repairing["operations"][2]["state"], "passed");
+    assert_eq!(repairing["operations"][3]["state"], "failed");
+    assert_eq!(repairing["operations"][4]["state"], "blocked");
+    let failed = repairing["operations"][3]["command_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let automatic = &repairing["operations"][3]["repair"]["automatic"];
+    assert_eq!(automatic[0]["state"], "repairing");
+    assert_eq!(automatic[0]["failed_command_id"], failed.as_str());
+    assert_eq!(automatic[0]["charged"], "work");
+    assert_eq!(
+        repairing["operations"][3]["repair"]["shared_ledger"]["work"],
+        1
+    );
+    // The worker's ticket names the check, its command and where its output is.
+    let attempt = repairing["tasks"][0]["attempts"][1]["id"].as_str().unwrap();
+    let ticket =
+        fs::read_to_string(f.data.join("attempts").join(attempt).join("ticket.md")).unwrap();
+    assert!(ticket.contains("## Failed checks to repair"), "{ticket}");
+    assert!(ticket.contains("### Check `docker`"), "{ticket}");
+    assert!(
+        ticket.contains(&format!("Failed: exit 7 (command {failed})")),
+        "{ticket}"
+    );
+    assert!(
+        ticket.contains(&format!(
+            "jtasks exec output {failed} --stream stderr --text"
+        )),
+        "{ticket}"
+    );
+    assert!(ticket.contains("stderr.log"), "{ticket}");
+    assert!(!ticket.contains("### Check `dotnet`"), "{ticket}");
+    // The repair attempt fixes the work.
+    ready(&f);
+    assert_eq!(controller.0.wait().unwrap().code(), Some(0));
+    let after = f.snapshot();
+    for index in 0..5 {
+        assert_eq!(
+            after["operations"][index]["state"], "passed",
+            "{}",
+            names[index]
+        );
+    }
+    assert_eq!(after["tasks"][0]["state"], "completed");
+    assert_eq!(after["tasks"][0]["attempts"].as_array().unwrap().len(), 2);
+    assert_eq!(after["tasks"][0]["attempts"][1]["outcome"], "completed");
+    let repair = &after["operations"][3]["repair"];
+    assert_eq!(repair["shared_ledger"]["work"], 1);
+    assert_eq!(repair["shared_ledger"]["infrastructure"], 0);
+    assert_eq!(repair["automatic"].as_array().unwrap().len(), 1);
+    assert_eq!(repair["automatic"][0]["state"], "passed");
+    assert_eq!(commands(&after, 3), 2);
+    assert_eq!(
+        after["operations"][3]["repair"]["commands"][0]["exit_code"],
+        7
+    );
+    assert_eq!(
+        after["operations"][3]["repair"]["commands"][1]["exit_code"],
+        0
+    );
+    for index in [0, 1, 2, 4] {
+        assert_eq!(commands(&after, index), 1, "{}", names[index]);
+    }
+    let decisions = decisions(&f);
+    assert!(
+        decisions.contains("\"actor\":\"controller\""),
+        "{decisions}"
+    );
+    assert!(
+        decisions
+            .contains("Start a repair attempt of A (work retry 1 of 2), then run docker again"),
+        "{decisions}"
+    );
+}
+
+/// With the shared work allowance spent, the controller starts no further repair
+/// attempt and exits 3 saying so; the 2.3.0 operator path still finishes the run.
+#[test]
+fn exhausted_repair_allowance_stops_with_the_explanation() {
+    let f = Fixture::new();
+    let mut last = check("dotnet", "src/", false);
+    last["depends_on"] = json!([{"kind":"operation","id":"docker"}]);
+    final_plan(
+        &f,
+        task("A", &[], "completed", "review finished"),
+        json!([check("docker", "src/", true), last]),
+    );
+    let first = f.call(&["run", "--run", "demo"]);
+    assert_eq!(first.status.code(), Some(3));
+    let explained = stderr(&first);
+    assert!(
+        explained.contains("required operation docker failed (exit 7"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(
+            "The controller started no repair attempt: the work allowance of A is spent (2/2)."
+        ),
+        "{explained}"
+    );
+    assert!(
+        explained.contains("operations rerun --run demo --operation docker"),
+        "{explained}"
+    );
+    let before = f.snapshot();
+    assert_eq!(before["tasks"][0]["state"], "completed");
+    // The initial attempt and two repair attempts, one work retry each.
+    assert_eq!(before["tasks"][0]["attempts"].as_array().unwrap().len(), 3);
+    assert_eq!(before["operations"][0]["state"], "failed");
+    assert_eq!(before["operations"][1]["state"], "blocked");
+    let repair = &before["operations"][0]["repair"];
+    assert_eq!(repair["shared_ledger"]["work"], 2);
+    let states: Vec<&str> = repair["automatic"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(states, ["failed", "failed", "exhausted"]);
+    assert_eq!(repair["automatic"][2]["charged"], "none");
+    assert_eq!(commands(&before, 0), 3);
+    assert!(decisions(&f).contains("Start no repair attempt"));
+    // A second run decides nothing new and starts nothing.
+    assert_eq!(f.call(&["run", "--run", "demo"]).status.code(), Some(3));
+    let again = f.snapshot();
+    assert_eq!(
+        again["tasks"][0]["attempts"],
+        before["tasks"][0]["attempts"]
+    );
+    assert_eq!(
+        again["operations"][0]["repair"]["automatic"],
+        repair["automatic"]
+    );
+    // The operator fixes the tree and has the controller check it again.
+    ready(&f);
+    let change = f.call(&[
+        "operations",
+        "inputs-changed",
+        "--run",
+        "demo",
+        "--request-id",
+        "operator-fix",
+        "--revision",
+        "r2",
+        "--input",
+        "src/fix.rs",
+        "--reason",
+        "operator fixed the work",
+    ]);
+    assert!(change.status.success(), "{}", stderr(&change));
+    let receipt = rerun(&f, "docker", "recheck-r2", "operator fixed the work");
+    assert_eq!(receipt["charged"], "none");
+    assert_eq!(receipt["controller_repair"], Value::Null);
+    let finished = f.call(&["run", "--run", "demo"]);
+    assert!(finished.status.success(), "{}", stderr(&finished));
+    let after = f.snapshot();
+    assert_eq!(after["operations"][0]["state"], "passed");
+    assert_eq!(after["operations"][1]["state"], "passed");
+    assert_eq!(
+        after["tasks"][0]["attempts"],
+        before["tasks"][0]["attempts"]
+    );
+    assert_eq!(after["operations"][0]["repair"]["shared_ledger"]["work"], 2);
 }

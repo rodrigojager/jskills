@@ -291,7 +291,7 @@ fn operation_stage_events_share_work_allowance_across_operation_identities() {
     fs::write(&script, NATIVE).unwrap();
     let operation = |id: &str| json!({"id":id,"stage":{"kind":"final","tasks":["A"]},"required":true,"revision":"r1","inputs":["src/"],"repair_task":"A","initial":{"program":env!("CARGO_BIN_EXE_jtasks"),"args":["fixture","--outcome","silent","--exit-code=7"],"cwd":"."}});
     let path = f.root.join("plan.json");
-    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[{"id":"A","title":"One worker repair then checks","unknown_capabilities":{"actor":"recovery-test","reason":"Synthetic protocol emitter"},"executor":{"kind":"codex","executable":"python","launcher_args":[script,"work-once"]}}],"operations":[operation("original-check"),operation("new-check-identity")]})).unwrap()).unwrap();
+    fs::write(&path,serde_json::to_vec(&json!({"schema_version":1,"completion":"judgment","operation_placement":"final","tasks":[{"id":"A","title":"One worker repair then checks","recovery":{"repair_failed_checks":false},"unknown_capabilities":{"actor":"recovery-test","reason":"Synthetic protocol emitter"},"executor":{"kind":"codex","executable":"python","launcher_args":[script,"work-once"]}}],"operations":[operation("original-check"),operation("new-check-identity")]})).unwrap()).unwrap();
     assert!(
         f.call(&["import", path.to_str().unwrap(), "--run", "demo"])
             .status

@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod admission;
 pub mod clock;
+pub mod check_repair;
 pub mod checkpoints;
 pub mod cleanup;
 pub mod commands;

@@ -228,10 +228,13 @@ fn task_check_runs_after_candidate_before_completion_without_blocking_other_work
 #[test]
 fn required_final_failure_blocks_run_success_and_initial_invocation_never_repeats() {
     let f = Fixture::new();
+    // Only a repair attempt reruns a failed check; with none, nothing repeats it.
+    let mut owner = task("A", &[], "completed", "no broad task checks");
+    owner["recovery"] = json!({"repair_failed_checks": false});
     import(
         &f,
         "final",
-        json!([task("A", &[], "completed", "no broad task checks")]),
+        json!([owner]),
         json!([operation(
             "final",
             json!({"kind":"final","tasks":["A"]}),
