@@ -221,7 +221,7 @@ pub fn retry(
             state.as_str(),
             "completed" | "verification_pending" | "superseded"
         ),
-        "completed work cannot be retried"
+        "completed work cannot be retried; after fixing the tree, record the change with `operations inputs-changed` and requeue its checks with `operations rerun`"
     );
     let live:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE run_id=?1 AND task_id=?2 AND state IN ('launch_intent','running','uncertain'))",[run,task],|r|r.get(0))?;
     ensure!(

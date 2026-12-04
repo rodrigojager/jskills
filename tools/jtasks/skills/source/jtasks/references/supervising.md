@@ -16,7 +16,7 @@ For the agent the user asks to start a run and keep it going. A worker inside an
 
 ## When the controller exits
 
-Exit code 3 means unfinished or intervention.
+Exit code 3 means unfinished or intervention. Before it exits, `run` writes to stderr why nothing more can start by itself: each required check that has not passed with its state and the command you can use, and the unfinished tasks.
 
 1. `status --run <id>`: the counts by state. For each task that is `blocked`, `failed` or `retry_exhausted`, read the `outcome` and the `summary` of its last attempt.
 2. `decisions list --run <id>`: the records of those tasks, and every record whose deviation is not "none" since the last time you looked. A deliverable dropped in a deviation is yours to notice: the controller does not flag it. Both commands return one page of at most 100 records; a larger run also keeps `runs/<id>/decisions.md` in its data folder.
@@ -25,6 +25,7 @@ Exit code 3 means unfinished or intervention.
    - **Something only the user can decide.** Ask the user. Do not answer in their name.
    - **A fault of the environment.** Fix it, then `retry` with what was fixed.
    - **A declared operation (check) failed because of the environment**, not the work: `operations status --run <id>` shows it `failed` and its dependents `blocked`, and its output shows timeouts from a saturated machine, a lost network or a similar cause; nothing in the work needs repairing. `operations rerun --run <id> --operation <op> --reason "<what was wrong and why it is gone>"` requeues the original invocation and its blocked dependents. It charges one infrastructure retry of the responsible task's shared allowance, never a work retry, and launches no worker. Rerun only the failed operation, never a blocked dependent. When the work itself is wrong, use the worker's `operations repair-begin` instead, which spends a work retry.
+   - **A required check failed because of the work, and its repair task is already complete** (a group or final gate): nothing starts a worker for it, and `retry` refuses a completed task. Fix the tree yourself (or ask the user), then record the change: `operations inputs-changed --run <id> --request-id <new id> --revision <new revision> --input <changed path> --reason "<the fix>"`. The revision must be new; the receipt lists the invalidated checks and their dependents. Then `operations rerun --run <id> --operation <first invalidated check> --reason "<the fix>"`: the controller runs the original invocation at the new revision with no worker and no allowance spent, and requeues the invalidated checks that depend on it. Rerunning a check behind another invalidated one is refused and names the one to rerun. Both commands work with or without a live controller.
 4. `run --run <id>` again, detached as before. A stopped controller is continued only by an explicit `run`.
 
 Tell the user what stopped the run and what you decided, each time.

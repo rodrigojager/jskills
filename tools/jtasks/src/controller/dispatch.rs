@@ -652,6 +652,13 @@ pub fn run_with_panel(
             )
         )?)?
     );
+    if !snapshot.complete && !stopped {
+        // Say why nothing more can start without an operator, and what to run.
+        eprintln!("jtasks run: run {run} is incomplete and nothing more can start by itself.");
+        for line in crate::controller::operations::explain(&store.conn, run)? {
+            eprintln!("- {line}");
+        }
+    }
     Ok(if snapshot.complete && !stopped { 0 } else { 3 })
 }
 

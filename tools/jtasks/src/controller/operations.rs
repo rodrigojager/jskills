@@ -125,6 +125,131 @@ pub fn reconcile(store: &Store, run: &str) -> Result<bool> {
     Ok(store.conn.execute("UPDATE operations SET state=CASE (SELECT state FROM managed_commands WHERE id=operations.command_id) WHEN 'exited' THEN CASE WHEN (SELECT exit_code FROM managed_commands WHERE id=operations.command_id)=0 THEN 'passed' ELSE 'failed' END WHEN 'unknown' THEN 'blocked' ELSE 'failed' END WHERE run_id=?1 AND state='running' AND (SELECT state FROM managed_commands WHERE id=operations.command_id) IN ('exited','launch_failed','stopped','unknown')", [run])? > 0)
 }
 
+/// Why an unfinished run cannot go on by itself: one line per required check
+/// that has not passed and per unfinished task, each naming its state and the
+/// command an operator can use. Read only; printed when `jtasks run` exits 3.
+pub fn explain(conn: &Connection, run: &str) -> Result<Vec<String>> {
+    let json: String = conn.query_row("SELECT plan FROM runs WHERE id=?1", [run], |r| r.get(0))?;
+    let plan: Plan = serde_json::from_str(&json)?;
+    let state_of = |table: &str| -> Result<HashMap<String, String>> {
+        let mut statement =
+            conn.prepare(&format!("SELECT id,state FROM {table} WHERE run_id=?1"))?;
+        Ok(statement
+            .query_map([run], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?)
+    };
+    let operations = state_of("operations")?;
+    let tasks = state_of("tasks")?;
+    let state = |map: &HashMap<String, String>, id: &str| {
+        map.get(id).cloned().unwrap_or_else(|| "unknown".into())
+    };
+    let mut lines = Vec::new();
+    for op in plan.operations.iter().filter(|op| op.required) {
+        let current = state(&operations, &op.id);
+        let repair = op.repair_task.clone().or_else(|| match &op.stage {
+            Stage::Task { task } => Some(task.clone()),
+            _ => None,
+        });
+        let repair = repair.as_deref().unwrap_or("its task");
+        let upstream: Vec<String> = op
+            .depends_on
+            .iter()
+            .filter_map(|dependency| match dependency {
+                Dependency::Operation { id } => {
+                    let s = state(&operations, id);
+                    (s != "passed").then(|| format!("operation {id} ({s})"))
+                }
+                Dependency::TaskCandidate { id } | Dependency::TaskCompleted { id } => {
+                    let s = state(&tasks, id);
+                    (s != "completed").then(|| format!("task {id} ({s})"))
+                }
+            })
+            .chain(match &op.stage {
+                Stage::Group { tasks: producers } | Stage::Final { tasks: producers } => producers
+                    .iter()
+                    .filter_map(|id| {
+                        let s = state(&tasks, id);
+                        (s != "completed").then(|| format!("task {id} ({s})"))
+                    })
+                    .collect::<Vec<_>>(),
+                _ => Vec::new(),
+            })
+            .collect();
+        let waiting = if upstream.is_empty() {
+            String::new()
+        } else {
+            format!(" It waits for {}.", upstream.join(", "))
+        };
+        let line = match current.as_str() {
+            "passed" => continue,
+            "failed" => {
+                let (command, exit): (Option<String>, Option<i32>) = conn.query_row(
+                    "SELECT o.command_id,(SELECT exit_code FROM managed_commands m WHERE m.id=o.command_id) FROM operations o WHERE o.run_id=?1 AND o.id=?2",
+                    [run, op.id.as_str()],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                let exit =
+                    exit.map_or_else(|| "no exit code".to_owned(), |code| format!("exit {code}"));
+                let command = command.as_deref().unwrap_or("none");
+                format!(
+                    "required operation {id} failed ({exit}, command {command}); its repair task {repair} is {task_state}. Environment fault: `jtasks operations rerun --run {run} --operation {id} --reason \"<what was wrong>\"`. Work fault fixed in the tree: `jtasks operations inputs-changed --run {run} --request-id <new id> --revision <new revision> --input <changed path> --reason \"<the fix>\"`, then `jtasks operations rerun --run {run} --operation <first invalidated check> --reason \"<the fix>\"`.",
+                    id = op.id,
+                    task_state = state(&tasks, repair),
+                )
+            }
+            "invalidated" => {
+                let blocked_upstream =
+                    op.depends_on
+                        .iter()
+                        .find_map(|dependency| match dependency {
+                            Dependency::Operation { id }
+                                if matches!(
+                                    state(&operations, id).as_str(),
+                                    "invalidated" | "failed" | "blocked"
+                                ) =>
+                            {
+                                Some(id.clone())
+                            }
+                            _ => None,
+                        });
+                match blocked_upstream {
+                    Some(upstream) => format!(
+                        "required operation {id} is invalidated (inputs changed) and is requeued when operation {upstream} is rerun.",
+                        id = op.id
+                    ),
+                    None => format!(
+                        "required operation {id} is invalidated (inputs changed); nothing runs it again by itself: `jtasks operations rerun --run {run} --operation {id} --reason \"<what changed>\"` requeues it and its invalidated dependents without a worker.",
+                        id = op.id
+                    ),
+                }
+            }
+            "repairing" => format!(
+                "required operation {id} has an open corrective stage of {repair}; its worker finishes it with `jtasks operations repair-finish`.",
+                id = op.id
+            ),
+            other => format!("required operation {id} is {other}.{waiting}", id = op.id),
+        };
+        lines.push(line);
+    }
+    let mut unfinished: Vec<String> = plan
+        .tasks
+        .iter()
+        .filter_map(|task| {
+            let s = state(&tasks, &task.id);
+            (!matches!(s.as_str(), "completed" | "superseded"))
+                .then(|| format!("{} ({s})", task.id))
+        })
+        .collect();
+    unfinished.sort();
+    if !unfinished.is_empty() {
+        lines.push(format!(
+            "unfinished tasks: {}. Read `jtasks status --run {run}` and the last attempt of each; `jtasks retry --run {run} --reason \"<what changed>\" <task>` starts a new attempt of a task that is not complete.",
+            unfinished.join(", ")
+        ));
+    }
+    Ok(lines)
+}
+
 /// Runs only from the foreground controller after process observations, before admission.
 pub fn tick(
     workspace: &Workspace,

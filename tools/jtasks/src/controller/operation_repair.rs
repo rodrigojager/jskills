@@ -96,7 +96,11 @@ pub fn facts(conn: &Connection, run: &str, id: &str) -> Result<Value> {
     } else {
         Vec::new()
     };
-    let reruns_charged = reruns.len();
+    // A recheck of an invalidated operation checks new inputs and charges nothing.
+    let reruns_charged = reruns
+        .iter()
+        .filter(|receipt| receipt["charged"] == "infrastructure")
+        .count();
     let mut statement = conn.prepare("SELECT cycle,worker,revision,summary,recheck,outcome FROM operation_repair_cycles WHERE run_id=?1 AND operation_id=?2 ORDER BY cycle")?;
     let cycles = statement.query_map([run,id], |r| Ok(json!({"cycle":r.get::<_,u32>(0)?,"worker":r.get::<_,String>(1)?,"revision":r.get::<_,String>(2)?,"summary":r.get::<_,Option<String>>(3)?,"recheck":r.get::<_,Option<String>>(4)?,"outcome":r.get::<_,Option<String>>(5)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let charged = cycles.len();
@@ -107,11 +111,17 @@ pub fn facts(conn: &Connection, run: &str, id: &str) -> Result<Value> {
     )
 }
 
-/// Operator-requested rerun of a check whose failure came from the environment,
-/// not the work. It only requeues the original invocation under a fresh command
-/// request, charging the shared infrastructure allowance; the failed command and
-/// every earlier record stay as history. The next explicit `jtasks run` (or the
-/// live controller that served this request) executes it.
+/// Operator-requested rerun of a declared check's original invocation, without a
+/// worker attempt. A `failed` operation is rerun when its failure came from the
+/// environment, not the work, and charges the shared infrastructure allowance.
+/// An `invalidated` operation (its inputs changed under a new revision recorded
+/// by `operations inputs-changed`, for example after an operator fixed the tree)
+/// is rechecked at that revision and charges nothing: it is the first check of
+/// those inputs, and only a new recorded revision allows another one. Either way
+/// the original invocation is requeued under a fresh command request, invalidated
+/// dependents are requeued with it and blocked dependents become pending; every
+/// earlier record stays as history. The next explicit `jtasks run` (or the live
+/// controller that served this request) executes it.
 pub fn rerun(
     workspace: &crate::storage::Workspace,
     store: &Store,
@@ -145,18 +155,19 @@ pub fn rerun(
         receipt["duplicate"] = json!(true);
         return Ok(receipt);
     }
-    let (op, state, _) = operation(&tx, run, id)?;
-    match state.as_str() {
-        "failed" => {}
+    let (op, state, revision) = operation(&tx, run, id)?;
+    let recheck = match state.as_str() {
+        "failed" => false,
+        "invalidated" => true,
         "passed" => anyhow::bail!("operation already passed; there is nothing to rerun"),
         "running" => anyhow::bail!("operation is running; wait for its command to retire"),
         "repairing" => anyhow::bail!(
             "operation is in a corrective work stage; finish it with operations repair-finish"
         ),
         other => anyhow::bail!(
-            "only a failed operation can be rerun (state {other}); a blocked dependent becomes pending when the failed operation it depends on is rerun"
+            "only a failed or invalidated operation can be rerun (state {other}); a blocked or invalidated dependent is requeued when the operation it depends on is rerun"
         ),
-    }
+    };
     let live: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM managed_commands WHERE run_id=?1 AND json_extract(spec,'$.operation')=?2 AND state IN ('queued','intent','running','stopping','unknown'))",[run,id],|r|r.get(0))?;
     ensure!(
         !live,
@@ -169,13 +180,39 @@ pub fn rerun(
     );
     let worker = responsible(&op)?;
     let root = crate::controller::graph::root(&tx, run, worker)?;
-    let ledger = crate::controller::recovery::ledger(&tx, run, worker)?;
-    ensure!(
-        ledger.infrastructure < ledger.infrastructure_limit,
-        "task lineage infrastructure allowance exhausted ({}/{}); an operation rerun never spends the work allowance",
-        ledger.infrastructure,
-        ledger.infrastructure_limit
-    );
+    if recheck {
+        // A live worker of the responsible task rechecks through its own stage.
+        let attempt: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE run_id=?1 AND task_id=?2 AND state IN ('launch_intent','running','uncertain'))", [run, worker], |r| r.get(0))?;
+        ensure!(
+            !attempt,
+            "a worker attempt of {worker} is live; it rechecks this operation with operations repair-begin and repair-finish"
+        );
+        // Requeued behind an upstream check that nothing will run, it would wait forever.
+        for dependency in &op.depends_on {
+            if let Dependency::Operation { id: upstream } = dependency {
+                let upstream_state: String = tx.query_row(
+                    "SELECT state FROM operations WHERE run_id=?1 AND id=?2",
+                    [run, upstream.as_str()],
+                    |r| r.get(0),
+                )?;
+                ensure!(
+                    !matches!(
+                        upstream_state.as_str(),
+                        "invalidated" | "failed" | "blocked"
+                    ),
+                    "operation {id} depends on operation {upstream}, which is {upstream_state}; rerun {upstream} first: its invalidated dependents are requeued with it"
+                );
+            }
+        }
+    } else {
+        let ledger = crate::controller::recovery::ledger(&tx, run, worker)?;
+        ensure!(
+            ledger.infrastructure < ledger.infrastructure_limit,
+            "task lineage infrastructure allowance exhausted ({}/{}); an operation rerun never spends the work allowance",
+            ledger.infrastructure,
+            ledger.infrastructure_limit
+        );
+    }
     let (previous_request, previous_command): (String, Option<String>) = tx.query_row(
         "SELECT request_id,command_id FROM operations WHERE run_id=?1 AND id=?2",
         [run, id],
@@ -218,18 +255,30 @@ pub fn rerun(
     }
     dependents.remove(id);
     let mut unblocked = Vec::new();
+    let mut requeued = Vec::new();
     for candidate in &plan.operations {
-        if dependents.contains(&candidate.id)
-            && tx.execute(
-                "UPDATE operations SET state='pending' WHERE run_id=?1 AND id=?2 AND state='blocked' AND command_id IS NULL",
-                [run, candidate.id.as_str()],
-            )? > 0
+        if !dependents.contains(&candidate.id) {
+            continue;
+        }
+        if tx.execute(
+            "UPDATE operations SET state='pending' WHERE run_id=?1 AND id=?2 AND state='blocked' AND command_id IS NULL",
+            [run, candidate.id.as_str()],
+        )? > 0
         {
             unblocked.push(candidate.id.clone());
         }
+        // An invalidated dependent was checked against older inputs: it runs again
+        // after the operations it depends on, under its own fresh request.
+        if tx.execute(
+            "UPDATE operations SET state='pending',command_id=NULL,request_id=?3 WHERE run_id=?1 AND id=?2 AND state='invalidated'",
+            params![run, candidate.id, format!("operation-rerun-{}", uuid::Uuid::new_v4())],
+        )? > 0
+        {
+            requeued.push(candidate.id.clone());
+        }
     }
     tx.execute(
-        "UPDATE operations SET state='pending',command_id=NULL,request_id=?3 WHERE run_id=?1 AND id=?2 AND state='failed'",
+        "UPDATE operations SET state='pending',command_id=NULL,request_id=?3 WHERE run_id=?1 AND id=?2 AND state IN ('failed','invalidated')",
         params![run, id, rerun_request],
     )?;
     let mut receipt = json!({
@@ -238,18 +287,31 @@ pub fn rerun(
         "operation": id,
         "task": root,
         "reason": reason,
-        "charged": "infrastructure",
+        "previous_state": state,
+        "revision": revision,
+        "charged": if recheck { "none" } else { "infrastructure" },
         "previous_command_id": previous_command,
         "previous_exit_code": previous_exit,
         "rerun_request_id": rerun_request,
         "unblocked": unblocked,
+        "requeued": requeued,
         "status": if active { "queued" } else { "requires_foreground_resume" },
         "history_preserved": true,
     });
-    // This immutable event is what the shared task ledger counts as infrastructure.
+    // The infrastructure event is what the shared task ledger counts; a recheck
+    // of new inputs is journaled under its own event and counted by nothing.
     tx.execute(
-        "INSERT INTO journal(run_id,task_id,event,detail) VALUES(?1,?2,'operation_infrastructure_rerun',?3)",
-        params![run, root, receipt.to_string()],
+        "INSERT INTO journal(run_id,task_id,event,detail) VALUES(?1,?2,?3,?4)",
+        params![
+            run,
+            root,
+            if recheck {
+                "operation_revision_recheck"
+            } else {
+                "operation_infrastructure_rerun"
+            },
+            receipt.to_string()
+        ],
     )?;
     receipt["shared_ledger"] =
         serde_json::to_value(crate::controller::recovery::ledger(&tx, run, worker)?)?;
@@ -484,7 +546,7 @@ pub fn invalidate(
         let (_, state, old_revision) = operation(&tx, run, id)?;
         ensure!(
             old_revision != revision,
-            "changed inputs require a new revision"
+            "changed inputs require a new revision: operation {id} is already at revision {old_revision}"
         );
         let live: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM managed_commands WHERE run_id=?1 AND json_extract(spec,'$.operation')=?2 AND state IN ('intent','running','stopping','unknown'))",[run,id],|r|r.get(0))?;
         ensure!(

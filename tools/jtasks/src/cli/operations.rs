@@ -39,6 +39,10 @@ pub enum Action {
         report: PathBuf,
     },
     /// Record changed declared inputs; invalidate only matching checks and dependents.
+    ///
+    /// The revision must be new for every affected check. A worker's own repair
+    /// stage rechecks an invalidated check; otherwise the operator requeues it with
+    /// `operations rerun`. Works with or without a live controller of the run.
     InputsChanged {
         #[arg(long)]
         run: String,
@@ -51,14 +55,20 @@ pub enum Action {
         #[arg(long)]
         reason: String,
     },
-    /// Operator only: requeue a failed check whose failure came from the environment.
+    /// Operator only: run a failed or invalidated check's original invocation again.
     ///
-    /// The original invocation runs again under a fresh command request on the next
-    /// `jtasks run` (at once when this run's controller is live). It charges the
-    /// responsible task's shared infrastructure allowance, never a work retry, and
-    /// keeps the failed command and all history. Blocked dependents become pending
-    /// as a consequence. Refused for running, repairing or passed operations, while
-    /// the controller holds one of its commands, and inside a worker attempt.
+    /// A failed check whose failure came from the environment charges the
+    /// responsible task's shared infrastructure allowance, never a work retry. An
+    /// invalidated check (its inputs changed under a new revision recorded with
+    /// `operations inputs-changed`, for example after you fixed the tree) is
+    /// rechecked at that revision and charges nothing. The invocation runs under a
+    /// fresh command request on the next `jtasks run` (at once when this run's
+    /// controller is live), launches no worker and keeps all history. Invalidated
+    /// dependents are requeued with it and blocked dependents become pending.
+    /// Refused for running, repairing or passed operations, while the controller
+    /// holds one of its commands, inside a worker attempt, for an invalidated
+    /// check while its repair task has a live attempt or behind an upstream check
+    /// that is itself invalidated, failed or blocked (rerun that one).
     Rerun {
         #[arg(long)]
         run: String,
@@ -123,16 +133,42 @@ pub fn execute(workspace: &Workspace, command: Operations) -> Result<i32> {
             revision,
             input,
             reason,
-        } => control(
-            &run.clone(),
-            ControlAction::InputsChanged {
-                run,
-                request_id,
-                revision,
-                inputs: input,
-                reason,
-            },
-        ),
+        } => {
+            ensure!(
+                workspace.database().is_file(),
+                "no runtime database; import first"
+            );
+            // Without a live controller the writer lock is free: record it directly.
+            match ControllerGuard::acquire(&workspace.git_dir) {
+                Ok(guard) => {
+                    let store = Store::open(workspace, &guard)?;
+                    store.check_checkout(&run, &workspace.checkout)?;
+                    store
+                        .conn
+                        .execute_batch(crate::controller::operation_repair::SCHEMA)?;
+                    let receipt = crate::controller::operation_repair::invalidate(
+                        &store,
+                        &run,
+                        &request_id,
+                        &revision,
+                        &input,
+                        &reason,
+                    )?;
+                    println!("{receipt}");
+                    Ok(0)
+                }
+                Err(_) => control(
+                    &run.clone(),
+                    ControlAction::InputsChanged {
+                        run,
+                        request_id,
+                        revision,
+                        inputs: input,
+                        reason,
+                    },
+                ),
+            }
+        }
         Action::Rerun {
             run,
             operation,

@@ -534,7 +534,7 @@ fn environmental_rerun_charges_infrastructure_requeues_and_unblocks_dependents()
     refused(
         &f,
         &rerun_args("downstream", "dependent-alone"),
-        "only a failed operation",
+        "only a failed or invalidated operation",
     );
     ready(&f);
     let receipt = rerun(&f, "check", "env-rerun", "spawnSync ETIMEDOUT at 100% CPU");
@@ -603,6 +603,133 @@ fn environmental_rerun_charges_infrastructure_requeues_and_unblocks_dependents()
     assert_eq!(
         after["operations"][0]["repair"]["shared_ledger"],
         receipt["shared_ledger"]
+    );
+    refused(&f, &rerun_args("check", "after-pass"), "already passed");
+}
+
+fn stderr(output: &std::process::Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The observed case: a final gate failed by work after its repair task completed.
+/// The operator fixes the tree, records the change and has the controller recheck
+/// the invalidated gates, without a worker attempt and without spending allowances.
+#[test]
+fn operator_fix_rechecks_invalidated_final_gates_without_a_worker() {
+    let f = Fixture::new();
+    let mut gate = check("docker", "src/", true);
+    gate["depends_on"] = json!([{"kind":"operation","id":"check"}]);
+    let mut last = check("dotnet", "src/", false);
+    last["depends_on"] = json!([{"kind":"operation","id":"docker"}]);
+    import(&f, json!([check("check", "src/", false), gate, last]));
+    let first = f.call(&["run", "--run", "demo"]);
+    assert_eq!(first.status.code(), Some(3));
+    let explained = stderr(&first);
+    assert!(
+        explained.contains("required operation docker failed (exit 7"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains("operations rerun --run demo --operation docker"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(
+            "required operation dotnet is blocked. It waits for operation docker (failed)"
+        ),
+        "{explained}"
+    );
+    let before = f.snapshot();
+    assert_eq!(before["tasks"][0]["state"], "completed");
+    let ledger = before["operations"][1]["repair"]["shared_ledger"].clone();
+    refused(
+        &f,
+        &["retry", "--run", "demo", "--reason", "fixed", "A"],
+        "completed work cannot be retried",
+    );
+    // The operator fixes the work, then records it without any live controller.
+    ready(&f);
+    let change = |revision: &str, request: &str| {
+        f.call(&[
+            "operations",
+            "inputs-changed",
+            "--run",
+            "demo",
+            "--request-id",
+            request,
+            "--revision",
+            revision,
+            "--input",
+            "src/fix.rs",
+            "--reason",
+            "operator fixed the work after docker failed",
+        ])
+    };
+    let same = change("r1", "same-revision");
+    assert!(!same.status.success());
+    assert!(
+        stderr(&same).contains("operation check is already at revision r1"),
+        "{}",
+        stderr(&same)
+    );
+    let receipt = change("r2", "operator-fix");
+    assert!(receipt.status.success(), "{}", stderr(&receipt));
+    let receipt: Value = serde_json::from_slice(&receipt.stdout).unwrap();
+    assert_eq!(receipt["invalidated"], json!(["check", "docker", "dotnet"]));
+    let changed = f.snapshot();
+    assert_eq!(changed["operations"][0]["state"], "invalidated");
+    assert_eq!(changed["operations"][1]["state"], "invalidated");
+    assert_eq!(changed["operations"][2]["state"], "pending");
+    // Nothing reruns invalidated checks by itself; run says so and what to do.
+    let stalled = f.call(&["run", "--run", "demo"]);
+    assert_eq!(stalled.status.code(), Some(3));
+    let explained = stderr(&stalled);
+    assert!(
+        explained.contains("required operation check is invalidated")
+            && explained.contains("operations rerun --run demo --operation check"),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(
+            "docker is invalidated (inputs changed) and is requeued when operation check is rerun"
+        ),
+        "{explained}"
+    );
+    refused(
+        &f,
+        &rerun_args("docker", "behind-check"),
+        "depends on operation check, which is invalidated",
+    );
+    let rerun = rerun(&f, "check", "recheck-r2", "operator fixed the work");
+    assert_eq!(rerun["charged"], "none");
+    assert_eq!(rerun["previous_state"], "invalidated");
+    assert_eq!(rerun["revision"], "r2");
+    assert_eq!(rerun["requeued"], json!(["docker"]));
+    assert_eq!(rerun["shared_ledger"], ledger);
+    let requeued = f.snapshot();
+    for index in 0..3 {
+        assert_eq!(requeued["operations"][index]["state"], "pending");
+    }
+    let finished = f.call(&["run", "--run", "demo"]);
+    assert!(finished.status.success(), "{}", stderr(&finished));
+    let after = f.snapshot();
+    for index in 0..3 {
+        assert_eq!(after["operations"][index]["state"], "passed");
+    }
+    assert_eq!(
+        after["tasks"][0]["attempts"],
+        before["tasks"][0]["attempts"]
+    );
+    let repair = &after["operations"][0]["repair"];
+    assert_eq!(repair["infrastructure_reruns_charged"], 0);
+    assert_eq!(repair["reruns"].as_array().unwrap().len(), 1);
+    assert_eq!(repair["shared_ledger"], ledger);
+    assert_eq!(
+        after["operations"][1]["repair"]["commands"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
     );
     refused(&f, &rerun_args("check", "after-pass"), "already passed");
 }
