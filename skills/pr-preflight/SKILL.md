@@ -1,0 +1,82 @@
+---
+name: pr-preflight
+description: Before opening or updating a pull request to someone else's repository, run its own gates, review the diff the way its automated reviewer and maintainers will (races, stale async answers, identity changes, security bypasses, every entry point and surface, generated files), fix what they would flag, and write a pull request text that says what was and was not verified. Then answer each review round with a commit and evidence per thread. Use before any push to a branch meant for a third-party pull request, and for your own repository only when the user asks for it.
+---
+
+# PR preflight
+
+A pull request to someone else's repository is read by people who owe you nothing, and usually first by a bot
+(CodeRabbit, Copilot review, a CI matrix). Every round a reviewer has to raise costs you a day and costs the
+maintainer patience. This skill makes the first round the last: find what they would find, before they do.
+
+**When.** Before the first push of a branch meant for a pull request to a repository the user does not own, and
+before every later push to it. For the user's own repository, only when the user asks. It does not authorize a
+push, a pull request or a comment: those still need the user's word.
+
+## 1. Learn the house rules
+
+Read, in the target repository, before running anything:
+
+- `CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`, the pull request template, `CODEOWNERS`;
+- the reviewer bot's configuration (`.coderabbit.yaml` and its `path_instructions`, `.github/copilot-*`): it says
+  what the bot is told to look for in each path;
+- `.github/workflows/`: the commands CI runs on a pull request are the gates you must pass locally;
+- the coding standards the project documents, and the issue the pull request answers (with its comments).
+
+Write down the gate commands: build, every lint configuration (a project may have more than one), type check, the
+tests for changed code, the format check, and every code generator whose output is committed.
+
+## 2. Run the gates on the diff
+
+- Run every generator whose output is versioned, then check that the tree did not change. A stale generated file
+  is a finding (and a bot often flags the generated file's content too; say in the pull request that it is
+  generated and by which command).
+- Lint and format only the files you changed. Never reformat upstream files: an unrelated reformat buries the real
+  diff and gets the pull request rejected.
+- Run the tests for changed code. A failure that also happens on the base branch is not yours: prove it by running
+  it there, and say so in the pull request.
+- When the reviewer bot ships a local CLI (for example `coderabbit review --plain`) and it is installed, run it on
+  the branch and treat its output as one more reviewer, not as the verdict.
+
+## 3. Review the diff the way the reviewer will
+
+Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
+classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix
+it, or note in one line why it cannot happen here. For a large or risky diff, also give the diff (not your
+conclusions) to a fresh subagent and ask it to find what the checklist misses.
+
+Fix with the smallest change that follows the repository's style: new behaviour in new files where the project asks
+for it, and only the inserted call in the upstream file.
+
+## 4. Prove each fix
+
+- Each fix gets a run that fails without it: a unit test, a script against the real code, or the app driven by
+  automation. Prefer the project's own test style.
+- A state that can change gets tested in both directions (on to off and off to on), and the path a user reaches
+  gets tested through that path, not through a mock of the function you changed. Reviewers notice when a test mocks
+  the very thing under review.
+- What cannot be checked here (a real phone, another operating system, a paid service, a paired server) is listed,
+  not glossed over.
+
+## 5. Write the pull request text
+
+- What changed and why, in the project's own vocabulary; the issue it fixes (`Fixes #N` when it does).
+- How it was checked: the gates, the tests added, the journeys run.
+- **Not verified**: the explicit list from step 4. A reviewer trusts a pull request that names its gaps.
+- Generated files and pre-existing test failures, explained in one line each.
+- No claim you did not prove. No links to private material.
+
+## 6. Answer each review round
+
+After each push the bot reviews again. For each new finding:
+
+1. Read the whole finding, including its suggested fix and the analysis chain; check whether it is real by running
+   the code, not by arguing.
+2. Fix it and prove the fix (step 4), or answer why it does not apply, with evidence.
+3. Run step 2 again, commit, push (with the user's word), then reply in the finding's own thread: the commit, what
+   changed, how it was checked. One reply per thread. Findings that sit in the review body (outside the diff,
+   nitpicks) get one comment listing each with its answer, in the review's order.
+4. When a check needs something you do not have (a device, an account), say so plainly in the thread and leave the
+   thread open: a bot does not close a finding without the evidence it asked for.
+
+Then add what the round taught you to the checklist, as a class of problem, not as the project's detail.

@@ -22,7 +22,7 @@ TASK_SKILLS = ("estimate-jtasks", "jtasks", "to-jtasks")
 JMODE = (
     "adr-update", "architect-it", "arena", "benchmark-checklist", "blast-radius", "break-it", "bro", "bugfix",
     "register-changelog", "code-standards", "codebase-design", "correct", "formal-verification", "improve-by-reference", "improve-by-metric", "how",
-    "improve-codebase-architecture", "jmode", "pre-merge-review", "prototype", "research", "resume-note", "learn-from-session",
+    "improve-codebase-architecture", "jmode", "pre-merge-review", "pr-preflight", "prototype", "research", "resume-note", "learn-from-session",
     "sharpen", "improve-by-critics", "teach", "strict-code-audit", "why",
 )
 # Each optional key and the skill folders it installs.

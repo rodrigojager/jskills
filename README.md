@@ -91,7 +91,7 @@ In an automatic run (a jtasks run, a goal run) agents go as far as the work allo
 | Need | Skills |
 | --- | --- |
 | The mode itself | [jmode](skills/jmode/SKILL.md): the principles, the playbooks and the routing to every skill below |
-| Keep the intent | [adr-update](skills/adr-update/SKILL.md), [pre-merge-review](skills/pre-merge-review/SKILL.md), [blast-radius](skills/blast-radius/SKILL.md), [code-standards](skills/code-standards/SKILL.md), [register-changelog](skills/register-changelog/SKILL.md), [resume-note](skills/resume-note/SKILL.md) |
+| Keep the intent | [adr-update](skills/adr-update/SKILL.md), [pre-merge-review](skills/pre-merge-review/SKILL.md), [pr-preflight](skills/pr-preflight/SKILL.md), [blast-radius](skills/blast-radius/SKILL.md), [code-standards](skills/code-standards/SKILL.md), [register-changelog](skills/register-changelog/SKILL.md), [resume-note](skills/resume-note/SKILL.md) |
 | Decide and design | [architect-it](skills/architect-it/SKILL.md) (optional: the shape of each slice, for `to-jtasks`), [arena](skills/arena/SKILL.md), [prototype](skills/prototype/SKILL.md), [codebase-design](skills/codebase-design/SKILL.md), [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) |
 | Understand | [how](skills/how/SKILL.md) (a step-by-step visual page), [why](skills/why/SKILL.md), [teach](skills/teach/SKILL.md), [bro](skills/bro/SKILL.md), [research](skills/research/SKILL.md) |
 | Challenge | [break-it](skills/break-it/SKILL.md), [strict-code-audit](skills/strict-code-audit/SKILL.md) |

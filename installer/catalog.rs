@@ -12,7 +12,7 @@ pub const STANDARD: [&str; 9] = [
 ];
 pub const TASKS: [&str; 3] = ["estimate-jtasks", "jtasks", "to-jtasks"];
 /// The skills the `jmode` key installs together: the operating mode and everything it routes to.
-pub const JMODE: [&str; 28] = [
+pub const JMODE: [&str; 29] = [
     "adr-update",
     "architect-it",
     "arena",
@@ -32,6 +32,7 @@ pub const JMODE: [&str; 28] = [
     "improve-codebase-architecture",
     "jmode",
     "pre-merge-review",
+    "pr-preflight",
     "prototype",
     "research",
     "resume-note",

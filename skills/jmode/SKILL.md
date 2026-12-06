@@ -33,6 +33,7 @@ Three records, three questions. The **ADRs** say what is decided today and why: 
 - **A new plan.** `to-plan` reads the ADRs. Where the plan conflicts with one, and the plan or the conversation does not already say the intent changed, ask the user whether it is a real change of intent or a planning mistake. The ADRs are up to date before anything runs.
 - **An important decision.** A real choice that later work must respect and that is expensive to undo becomes an ADR (`adr-update`). A feature goes in the README, a convention in the standards file, and a small choice in the task's decision record.
 - **A delivery about to be approved for merge.** Run `pre-merge-review` first, unless the user chose a run without review. It fixes what has one right answer (a bad name is corrected, it does not block). Once approved, `register-changelog`, `adr-update` and `resume-note` record it. A delivery is the approved result of a piece of work, not each `git commit`.
+- **A pull request to someone else's repository.** Run `pr-preflight` before the first push and before each later one: the repository's own gates, the diff reviewed the way its bot and maintainers will, the gaps named in the pull request, and each review round answered with a commit and evidence. For the user's own repository, only when the user asks.
 - **A change that touches shared code, or that you do not fully trust.** `blast-radius`: find what it could break outside the diff, and prove the one fact it is safe because of by running real code.
 - **Code that crosses a function boundary.** Decide the shape first. `architect-it` does it when the user wants a designed shape. It is never a prerequisite.
 - **A UI or UX decision with no precedent in the project.** `prototype`: two or three variants compared with the same content, instead of a debate.
@@ -144,13 +145,13 @@ Match the task to a playbook and follow its steps. A row that names a skill has 
 
 ## Skills in the pack
 
-No skill is locked: an agent can open any of them. What differs is who starts it. These start when the situation calls for them: `adr-update`, `pre-merge-review`, `blast-radius`, `code-standards`, `register-changelog`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`. Every other skill of the pack waits for the user: never start one on your own, use it when the user asks for it or agrees to it, and when one would help, offer it in one line and wait for the answer. In an automatic run nobody can agree, so use one only when the plan or the ticket names it, and otherwise suggest it in the resume note.
+No skill is locked: an agent can open any of them. What differs is who starts it. These start when the situation calls for them: `adr-update`, `pre-merge-review`, `pr-preflight`, `blast-radius`, `code-standards`, `register-changelog`, `resume-note`, `bugfix`, `benchmark-checklist`, `prototype`, `research`. Every other skill of the pack waits for the user: never start one on your own, use it when the user asks for it or agrees to it, and when one would help, offer it in one line and wait for the answer. In an automatic run nobody can agree, so use one only when the plan or the ticket names it, and otherwise suggest it in the resume note.
 
 | Need | Skill |
 | --- | --- |
 | Understand | `how` (how it works, as a visual page), `why` (why it is this way, from the record), `teach` (both, at the person's pace), `bro` (say the last message simply), `research` (primary sources, and facts about tool versions newer than the model) |
 | Decide and design | `architect-it`, `arena` (several candidates, one synthesis, run on its own), `council` (two or more agents work a question out in rounds that the user leads), `prototype`, `codebase-design` (vocabulary for deep modules), `improve-codebase-architecture` |
-| Keep the intent | `adr-update`, `pre-merge-review`, `blast-radius`, `code-standards`, `register-changelog`, `resume-note` |
+| Keep the intent | `adr-update`, `pre-merge-review`, `pr-preflight`, `blast-radius`, `code-standards`, `register-changelog`, `resume-note` |
 | Challenge | `break-it` (adversaries, findings proven by a run), `strict-code-audit` (deep correctness and code-quality audit, alone or inside the review) |
 | Fix and measure | `bugfix`, `benchmark-checklist`, `improve-by-metric`, `improve-by-reference`, `improve-by-critics` |
 | Learn from the work | `learn-from-session` (session retrospective), `correct` (make repeated mistakes impossible), `sharpen` (deepen a task or a skill without rewriting it), `formal-verification` |
