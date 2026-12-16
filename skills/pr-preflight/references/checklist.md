@@ -19,9 +19,16 @@ The final section shows possible translations. Its examples are optional.
   Put the new kind between two distinct supported neighbors and select it. Navigate both ways with
   a stale selection in the other identity space. Then select a valid item outside the shared view
   and verify that the stale selection in the shared view cannot override it.
+  Reverse the probe. Start from each neighbor and approach the new kind. For each operation,
+  distinguish a valid starting point from an eligible destination. Compare general and restricted
+  operations, including wraparound, one eligible item and none. Keep a supported member of the
+  shared category as a control. Repeat through alternate entry points that share the selector.
 - **Placement.** Supply only an anchor in a nondefault container. Check both the chosen container
   and the position after filtering. Repeat with a conflicting explicit target, a hidden neighbor
   and a missing anchor. Use the documented precedence and check whether defaults run too early.
+  Distinguish an omitted destination from an explicit one that disappears before use. Keep a valid
+  anchor elsewhere. Compare a populated container, empty placeholders and no container against
+  an established sibling operation. Verify both the reply and where the item actually ended up.
 - **Capacity.** Identify the unit and limit at each stage. Measure the actual encoded form just below,
   at and above each limit. Include metadata, escaping, expansion and completion or error information.
   An accepted input must still permit a valid outcome. Check what remains readable after a partial write.
@@ -82,6 +89,10 @@ The final section shows possible translations. Its examples are optional.
   removal and the unrelated transfer separately. Between selection and commit, remove, replace or
   reassign the intended survivor. Check owner, identity, key and source-only state on both sides.
   Repeat on automatic return. Verify atomicity or the promised partial outcome and recovery.
+  Force the last step to refuse after an unrelated item would already have moved. Include an
+  adapter that cannot express the last step. Snapshot every item's owner, order and pending input
+  before the operation. Compare the failure reply with durable state and emitted events, then
+  retry the original selection. Preserving just the duplicate can hide an earlier committed move.
 - **Replacement in progress.** Delay two competing replacements. Complete one while the other is
   pending, then fail the remaining one. Check which work may proceed at each point and whether the
   last valid state survives a failed transition.
@@ -217,6 +228,10 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   and writer to edit a different item, then reopen with the new version. Verify the edit and the
   original item together. Repeat with an intentional deletion by the new writer to detect unintended
   restoration. Cover full and incremental writes where they have different paths.
+  Repeat with an inactive parent containing only the new kind. Let the old writer omit empty
+  collections and the parent itself. Contrast a still-existing parent with a deleted one and a
+  namesake in another scope. Identify the independent evidence of existence used for recovery.
+  Save and reopen again to catch silent loss or resurrection on the next rewrite.
   If versions can overlap, pause an old writer across a migration or deletion, then resume it
   and deliver an earlier event. Check the changed record and a still-valid neighbor independently.
 

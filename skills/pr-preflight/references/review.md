@@ -15,6 +15,10 @@
    For additions to a shared schema or category, search for the former members, literal equality
    guards, defaults before lookups, alternate decoders and early returns in unchanged consumers.
    Compare the same decision across branches. A search for the new name alone misses omissions.
+   Trace filters both where candidates enter and where a destination is chosen. Pair default
+   lookups with their missing-key branches and empty-output writers with early returns on read.
+   For multi-step changes, locate the first externally visible write and every later refusal,
+   including translation failures in alternate adapters. Inspect what each return leaves behind.
 3. Intersect each match with the relevant hunks. Convert zero-based, end-exclusive coordinates
    before comparing with one-based diff lines. On a deletion, inspect the old text and the new
    enclosing decision. Use out-of-range hits for context only. Verify the actual caller, failure

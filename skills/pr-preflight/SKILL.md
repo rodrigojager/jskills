@@ -37,11 +37,13 @@ hosted reviewer, spend its quota or resume automatic reviews when authorized.
    changed decisions to all consumers. Keep a short record of coverage, evidence and gaps. Finish
    the inventory even after a serious finding. For each changed guarantee, name a concrete input
    that distinguishes the new behavior from the closest plausible mistake. Pair it with a control
-   that must keep working. Apply step 4 only for authorized repairs.
+   that must keep working. For shared decisions, identify which consumers require different
+   outcomes for the same input. Apply step 4 only for authorized repairs.
 2. **Challenge the result.** Refresh the comparison, including the fixes. Repeat steps 2 and 3,
    starting at observable results and tracing backwards. Revisit the whole change, especially paths
    without initial findings. Change a premise, exercise adjacent and negative controls and look for
    failures introduced or masked by repairs. Replay the distinguishing cases at the last consumer.
+   Combine the changed conditions in one run when separate checks could hide an interaction.
    Compare with the previous implementation where possible. Review again even if pass one was clean. Prove any
    second-pass fix with step 4 and recheck its consumers. Report remaining gaps instead of silently
    starting another cycle. Respect requested pass counts and project limits on repeated checks.
