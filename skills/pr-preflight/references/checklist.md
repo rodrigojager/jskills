@@ -75,6 +75,9 @@ The final section shows possible translations. Its examples are optional.
   can inspect or revoke with every copy still eligible for delivery. Check the final payload and
   unrelated pending work. A failed handoff must release only its own claim.
   Also edit or withdraw one item while another is being checked.
+  Pause after the last eligibility check but before the consumer reads or serializes the data.
+  Change one input. Compare the bytes actually delivered with any replay key, receipt or audit
+  record. Read twice to catch a retry that silently rebuilds a different payload.
   When merging duplicates, include two matching pairs and one unrelated transfer. Fail the second
   removal and the unrelated transfer separately. Between selection and commit, remove, replace or
   reassign the intended survivor. Check owner, identity, key and source-only state on both sides.
@@ -130,6 +133,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   active, after completion but before acknowledgement, and after restart. Attempt recovery from a
   different actor during execution. Count effects where they happen. Local exclusion alone cannot
   guarantee uniqueness across independent executors.
+  Hold the reply after the executor releases its claim. Have a second actor acknowledge the first
+  attempt and immediately retry. Verify who can release the shared claim, then disconnect the owner.
+  Check that recovery neither erases a later warning nor leaves the operation permanently blocked.
 - **Crash window.** When safe replay depends on recorded state, delay or deny its write. Interrupt
   before and after dispatch, then retry from a fresh process. Verify the promised protection survives
   the relevant failure boundary. Check an independent operation can still proceed as intended.
@@ -170,6 +176,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   changes nothing visibly. Check which pending work should continue or stop in each case. Repeat
   for alternate inputs and modes, including hidden state and unrelated concurrent activity.
   Separate stopping propagation from cancelling the underlying operation. Check each independently.
+  Let an earlier participant replace or remove a destination without cancelling the action.
+  Change its resolution context too. Check the effective destination at the point the fallback
+  takes over, including a replacement that is no longer eligible.
   Where direction matters, derive the real limits and test both origins, including reversed ranges.
 - **Priority and access.** Where interactions compete, exercise alternate input methods, focus changes,
   overlapping contexts and dismissal. Check the intended recipient retains priority, especially during
@@ -200,6 +209,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Include a valid legacy control. Distinguish new writes from existing records and verify the supported
   downgrade path or document which versions and data must stay isolated. Account for changes made
   since the last compatible snapshot.
+  Test the supported rollback target separately from an unmodified older release. If an older
+  reader can only show a limited representation, verify what remains visible, which operations
+  are refused and what survives when the current writer opens the data again.
   Check changes in meaning even when no permissions change.
   Save a mixed record with identity, relative placement and local metadata. Use the previous reader
   and writer to edit a different item, then reopen with the new version. Verify the edit and the
