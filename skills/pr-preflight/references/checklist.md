@@ -30,7 +30,11 @@ ask of your diff and an example of the defect. Go through every class for every 
   reopen. Verify the draft exists exactly once and no send took place.
 - **Recovery without a new event.** Fail the first read and a later poll separately. Change the source while
   disconnected. Check bounded retries, a manual retry after exhaustion, and cancellation on disposal. A stale
-  value must not look current or enable an unsafe action.
+  value must not look current or enable an unsafe action. If a pending effect can still happen, hide
+  sensitive details on loss of access and keep a warning until a new read confirms the outcome.
+- **Recovery clears its own error.** Keep a live document, fail its next revision read and recover via
+  a separate status channel. Verify the old error and retry control disappear together on recovery.
+  Complete a stale recovery last and verify it cannot dismiss a newer failure.
 - **Empty is a snapshot.** Read an empty result, then create data in another pane without changing the first
   pane's inputs. Check discovery, deletion and replacement. Fail a read before the first ready event and recover
   on that event, including when it has no replay flag.
@@ -68,7 +72,12 @@ ask of your diff and an example of the defect. Go through every class for every 
   second, including trust and send options.
 - **Reused rows.** Reuse the same row for another operation before the prior update is consumed. Track the
   owner through the request, authorization, storage key, read, edit, removal and dispatch. Check both an unchanged
-  owner with a new revision and a new owner with identical content.
+  owner with a new revision and a new owner with identical content. Hold an old lookup open, let the
+  successor publish, then release the old write and an empty clear separately. Both must leave the
+  successor's accepted data intact at the mutation boundary.
+- **Pending replacement.** Pause delivery of both reserved and new work while a replacement is queued.
+  Fail the replacement and confirm the previous work is still available. Queue two replacements and
+  finish one while the other remains pending. Only a committed replacement may discard the old data.
 - **Virtualized parents.** Open a dialog from a windowed row. Append more than one window of rows, prepend
   history, then close the dialog. Check the actual embedded document and unsaved input survive, rendering stays
   bounded and normal scrolling resumes. A top-layer element still unmounts with its parent.
@@ -89,6 +98,9 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Concurrent writers.** Open two independent pages on one store. Race reservations, then let a stale
   page clear a newer warning. Check conditional writes at the storage boundary, including an older peer
   that lacks the operation. Serialization inside one page cannot protect the other.
+- **Cleanup after a lost reply.** Let another page acknowledge before the original call returns. Separately
+  commit a deletion and lose its reply. Distinguish a confirmed absent marker, an unreadable store and a
+  newer marker. Retry in the original page without a reload. Preserve newer warnings and block uncertain retries.
 
 ## Security boundaries
 
@@ -96,6 +108,8 @@ ask of your diff and an example of the defect. Go through every class for every 
   can read or write is not proof of a user's press, consent or origin. From inside a real embedded document,
   read its frame name and replay public messages with those values. Try synthetic and genuine gestures.
   Verify any trusted channel stays private to the bootstrap code and retires with the document.
+  Replace guest-visible scheduling functions after bootstrap. Check that a genuine input cannot expose
+  a reusable callback, even when handling waits for cancellation or propagation to finish.
 - **Validate after normalization.** Check a host name, path or URL after the parser normalizes it: trailing dots,
   case, percent-decoding, Unicode forms and `..` turn a refused value into an accepted one.
 - **Encode for the place the value is written.** A value written into an HTML attribute, a URL, a shell command or a
@@ -110,7 +124,11 @@ ask of your diff and an example of the defect. Go through every class for every 
   devices or views. A prompt in a client cannot enforce a host policy against that client.
 - **Reserve the final record.** Construct the largest accepted input using the actual encoder. Include the
   metadata, escaping, multibyte text, terminal status and error fallback. Try the limit and one byte on each
-  side. A running record that just fits may leave no space to cancel it.
+  side. A running record that just fits may leave no space to cancel it. Compare the final encoded
+  fallback with the journal flags, displayed outcome and allowed actions on initial capture and completion.
+- **Preview authority.** Mount a preview automatically. Invoke host operations directly before completion,
+  after cancellation, after a missing result and after successful recovery. Include read-only tools,
+  resource reads and context changes. Check provider calls as well as the reply to the guest.
 - **Read access and write access.** Inspect a record while authorized, revoke membership during the lookup,
   retain access to history and try to inspect live data again. Require current read authority before
   returning data. Request removal with a valid version. Exercise combined handlers, including early
@@ -154,6 +172,9 @@ ask of your diff and an example of the defect. Go through every class for every 
 
 ## Generated and shared files
 
+- **Verify the checkout that ships.** After merging stacked changes, run the formatter against every
+  changed file type, including generated catalogs. Check line endings on platforms that convert them
+  during checkout. For scoped cleanup, verify awaited work finishes before resources are released.
 - **Regenerate.** A committed bundle, schema, type declaration or catalog that a generator produces is regenerated
   after the change, and running the generator again leaves the tree unchanged.
 - **Docs follow the code.** A renamed option or a changed behaviour is renamed or described in the docs, the typings

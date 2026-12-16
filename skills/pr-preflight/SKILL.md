@@ -55,6 +55,9 @@ writes, fail persistence and publication independently and read back what a new 
 Interrupt the caller after dispatch but before a reply. Reopen with a fresh client and race two instances
 against the same saved state. Recheck authority and ownership at the last handoff after any wait.
 For a terminal update, refuse both publication attempts and inspect the live consumer before reloading.
+Compare preview, completion, cancellation and recovery against the actions the host actually accepts.
+Delay a write across owner replacement and fail the replacement itself. Lose the cleanup reply after
+the delete commits, then verify the original caller can continue without reloading.
 
 Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
 classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix
