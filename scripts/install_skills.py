@@ -26,7 +26,12 @@ JMODE = (
     "sharpen", "improve-by-critics", "teach", "strict-code-audit", "why",
 )
 # Each optional key and the skill folders it installs.
-OPTIONAL_SKILLS = {"jdeslop": ("jdeslop",), "jjuicer": ("juice-it-up",), "jmode": JMODE}
+OPTIONAL_SKILLS = {
+    "excaliflow": ("excaliflow",),
+    "jdeslop": ("jdeslop",),
+    "jjuicer": ("juice-it-up",),
+    "jmode": JMODE,
+}
 IGNORED = shutil.ignore_patterns(
     ".git", ".vendor", "__pycache__", "*.pyc", ".test-output", "node_modules",
     ".juice-it-up", "target", ".build",

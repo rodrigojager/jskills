@@ -57,6 +57,14 @@ The installer selects the jtasks instructions for that agent. Use `--dry-run` to
 
 For the HTML renderer, run `python scripts/setup.py --skip-mermaid` from the installed `plan-to-html` directory. It installs pinned Python dependencies inside that skill. See the [renderer documentation](skills/plan-to-html/README.md) for examples and optional packages. The scout script uses Python and needs network access to search its public sources.
 
+### Optional interactive diagrams
+
+The [ExcaliFlow skill](skills/excaliflow/SKILL.md) guides agents through drawing, editing and animating diagrams. It requires an ExcaliFlow MCP server available in the agent session. The installer adds only the skill.
+
+```sh
+jskills install codex --optional excaliflow
+```
+
 ### Optional UI tools
 
 Both tools bring together curated checks from several sources and put them into a repeatable workflow. Their CLIs track each run, and their browser interfaces let you evaluate before/after previews, request revisions, and approve specific changes.

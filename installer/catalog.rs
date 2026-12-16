@@ -44,7 +44,8 @@ pub const JMODE: [&str; 29] = [
     "why",
 ];
 /// Each optional key and the skill folders it installs.
-pub const OPTIONAL: [(&str, &[&str]); 3] = [
+pub const OPTIONAL: [(&str, &[&str]); 4] = [
+    ("excaliflow", &["excaliflow"]),
     ("jdeslop", &["jdeslop"]),
     ("jjuicer", &["juice-it-up"]),
     ("jmode", &JMODE),
