@@ -58,6 +58,9 @@ For a terminal update, refuse both publication attempts and inspect the live con
 Compare preview, completion, cancellation and recovery against the actions the host actually accepts.
 Delay a write across owner replacement and fail the replacement itself. Lose the cleanup reply after
 the delete commits, then verify the original caller can continue without reloading.
+Trace competing handlers for a single gesture. Exercise preview shortcuts with remembered grants and
+pause discovery inside the adapter. Retry from another page while execution is still active, then lose
+the first reply. For persisted authority changes, check which host can safely reopen upgraded data.
 
 Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
 classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix

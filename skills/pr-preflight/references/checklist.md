@@ -102,6 +102,13 @@ ask of your diff and an example of the defect. Go through every class for every 
   commit a deletion and lose its reply. Distinguish a confirmed absent marker, an unreadable store and a
   newer marker. Retry in the original page without a reload. Preserve newer warnings and block uncertain retries.
 
+- **Retry ownership.** Hold the first provider call open. Acknowledge from a second page and retry.
+  Repeat on the same page after the provider finishes but before the caller learns the result.
+  Distinguish a known busy refusal from an unknown outcome. Count dispatches at the execution owner,
+  including across invalidation. Delete the shared marker,
+  then lose the first reply. Read from the original page twice and require fresh acknowledgement
+  before retry. Check that recovery cannot erase a later reservation.
+
 ## Security boundaries
 
 - **Prove intent with something the attacker cannot forge.** A message channel, a flag or a field the untrusted side
@@ -128,13 +135,26 @@ ask of your diff and an example of the defect. Go through every class for every 
   fallback with the journal flags, displayed outcome and allowed actions on initial capture and completion.
 - **Preview authority.** Mount a preview automatically. Invoke host operations directly before completion,
   after cancellation, after a missing result and after successful recovery. Include read-only tools,
-  resource reads and context changes. Check provider calls as well as the reply to the guest.
+  resource reads, context changes, messages and drafts. Remember a prior grant and repeat with a genuine
+  click on a new view. Check the final consumer as well as the reply to the guest.
+- **Late dispatch.** Suspend discovery or permission lookup inside each adapter. Rewind, replace the
+  view or revoke access, then release the lookup. Require zero provider sends and a definite refusal.
+  Repeat without invalidation and count one send.
+- **Downgrade.** Reopen new running, cancelled and replacement rows with the previous host in an
+  isolated store. Replay a stale request using the reused row ID. If the old host ignores new ownership
+  fields, isolate the rows or retain the enforcing host. Document the supported rollback and data boundary.
 - **Read access and write access.** Inspect a record while authorized, revoke membership during the lookup,
   retain access to history and try to inspect live data again. Require current read authority before
   returning data. Request removal with a valid version. Exercise combined handlers, including early
   returns for conditional deletes and empty clears. Require current write authority at the mutation.
 
 ## Every entry point, every surface
+
+- **Gesture ownership.** Use native scrolling inside a closed shadow root. Check which container actually
+  moves, including during a pending jump. Repeat at the edge and with movement from other sources.
+  For a link with an explicit open handler and an automatic fallback, leave the default uncancelled,
+  use different destinations and count external opens. Exercise delegated handlers, cancellation,
+  a handler deferred by one task, closely spaced clicks and a plain link on every bridge.
 
 - **Every way in.** Menu, search, keyboard shortcut, status bar, command line, deep link: each entry point gets the
   same behaviour. Keyboard focus counts as entering, not only a click.
