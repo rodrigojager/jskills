@@ -12,6 +12,8 @@ The final section shows possible translations. Its examples are optional.
 - **Conversions.** Follow values through parsing, normalization, conversion, storage and output.
   Try equivalent representations, precision or unit changes and a round trip. Check for unintended
   collisions, truncation, overflow or a changed interpretation at the last consumer.
+  When a shortcut predicts how a parser will interpret input, compare both decisions on literal,
+  escaped and mixed forms. Include a similar value that must remain distinguishable.
 - **Shared representations.** When distinct kinds share a label, handler or intermediate type,
   inspect every consumer that infers identity or capabilities from it. Exercise mixed and unsupported-only
   inputs. Check membership, ordering, selection, references, history and restoration after filtering.
@@ -51,6 +53,8 @@ The final section shows possible translations. Its examples are optional.
 - **Reuse.** Compare a new revision of the same object with a different object using the same key or
   identical content. Complete an old read, write, clear and cleanup after reuse. Check the successor's
   actual state, including writes that appear to do nothing.
+  Also start a fresh lookup after reuse, with no old operation in flight. Check whether state
+  captured under a weaker identifier is still visible or actionable under the new owner.
 - **Independent lifetimes.** Identify what should survive suspension, restart, replacement and parent
   termination. End parent and child separately. Confirm dependent work settles and independent work
   remains usable. Check both premature release and resources retained after their last user.
@@ -147,15 +151,22 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Hold the reply after the executor releases its claim. Have a second actor acknowledge the first
   attempt and immediately retry. Verify who can release the shared claim, then disconnect the owner.
   Check that recovery neither erases a later warning nor leaves the operation permanently blocked.
+  Repeat with clients that share an executor but no local state. Drop the acknowledgement itself.
+  Check that recovery targets one attempt and cannot trigger a new effect. Test the promised
+  limits on retention and capacity, including a change of client version.
 - **Crash window.** When safe replay depends on recorded state, delay or deny its write. Interrupt
   before and after dispatch, then retry from a fresh process. Verify the promised protection survives
   the relevant failure boundary. Check an independent operation can still proceed as intended.
 - **Lost evidence.** Remove shared evidence while a result is outstanding, then lose the reply.
   Compare absent, unreadable and newer evidence. Re-read and retry. An unresolved effect must stay
   subject to the required reconciliation even if another actor cleared its own warning.
+  Attach a new observer during the gap. Check that refreshing shared state preserves the live
+  owner's ability to finish the original operation and report its outcome.
 - **Stale recovery.** Race competing reservations. Lose a cleanup reply after deletion commits.
   Complete an old success, release or acknowledgement after a newer failure. Confirm later protection
   survives, unrelated work remains isolated and a confirmed recovery permits legitimate progress.
+  Lose the reply to a committed reservation, then prevent its compensating release from arriving.
+  Recover with the original owner still alive. Verify no work ran and a new attempt can proceed.
 
 ## 6. Authority and trust boundaries
 
@@ -165,6 +176,8 @@ semantics and the identity of a logical attempt before deciding which repeats ar
 - **State-dependent rights.** Compare provisional, completed, failed, cancelled and recovered states
   where supported. Repeat with a prior grant and a new target. Check which operations actually take
   effect. Being able to inspect partial data need not confer permission to act on it.
+  Pair a failure status with a well-formed payload and a success status with a failed inner
+  result. Verify which evidence authorizes follow-up work and which only explains the failure.
 - **Validity at use.** Change the owner, revision or permission during the last asynchronous step,
   including work hidden inside an implementation. Verify the required authority before protected reads,
   disclosure and irreversible effects according to the contract. Compare with an unchanged valid request.
@@ -181,6 +194,8 @@ semantics and the identity of a logical attempt before deciding which repeats ar
 - **Coverage.** Enumerate callers, alternate routes, supported implementations and deployment modes
   that share the behavior. Compare their effective results, permissions, errors and recovery. Respect
   intentional differences. Include secondary routes that bypass the usual presentation.
+  Feed the same record to each early return or alternate layout. Check that each required
+  result appears once, including when optional details are suppressed.
 - **Event ownership.** For nested or delegated handling, vary who consumes, cancels or forwards the
   event and when each participant runs. Verify the intended handler still gets its chance before a
   fallback takes over. Compare an action consumed internally with one that reaches a limit and
