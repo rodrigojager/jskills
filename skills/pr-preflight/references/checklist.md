@@ -22,6 +22,24 @@ ask of your diff and an example of the defect. Go through every class for every 
   two of it.
 - **Report success after the result.** Do not answer "done" before the operation it reports on has finished (a
   layout applied, a file written, a request accepted).
+- **Removal versus handoff.** Pause a send after it copies a pending value. Try removal before admission, during
+  the write and after delivery. Distinguish refusal, uncertain delivery and success. A failed write must release
+  its claim without unlocking another writer's copy. Repeat with a new entry containing identical text.
+- **Acceptance versus focus.** An event posted to a view can expire, lose focus or reach a placeholder. Have the
+  state owner accept the change before acknowledging it. Replace the editor with a prompt, supersede focus and
+  reopen. Verify the draft exists exactly once and no send took place.
+- **Recovery without a new event.** Fail the first read and a later poll separately. Change the source while
+  disconnected. Check bounded retries, a manual retry after exhaustion, and cancellation on disposal. A stale
+  value must not look current or enable an unsafe action.
+- **Empty is a snapshot.** Read an empty result, then create data in another pane without changing the first
+  pane's inputs. Check discovery, deletion and replacement. Fail a read before the first ready event and recover
+  on that event, including when it has no replay flag.
+- **Terminal outcomes.** Publish an in-progress result. End its parent without a child completion, evict it,
+  reject the final write and return an empty write result in separate runs. Check both the live consumer and a
+  reopened record. Each published operation needs one terminal outcome even if the second write cannot succeed.
+- **Lost replies.** Disconnect before sending and after a committed write, then reconnect. The latter has an
+  unknown outcome. Verify the user and the calling program see that distinction. Check retries at the execution
+  boundary. Require a stable invocation ID and deduplication or reconciliation before promising safe replay.
 
 ## Identity and lifecycle
 
@@ -30,6 +48,18 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Identity can change.** When the owner, the scope, the host or the client changes, drop everything keyed by the
   old one; never show the previous owner's answer while the new one is loading (show pending instead).
 - **Restart and reconnect.** After a restart, a reconnect or a replay, what was in flight or missed is re-read.
+- **Retirement after reuse.** Collapse and reopen before teardown finishes. Complete the old teardown last and
+  check the new view's state. Distinguish the identity of a mount from that of a cached document. When state
+  preservation is promised, check a user edit and the live document, not just the count of network reads.
+- **Queued decisions.** Queue two requests on the same mounted dialog. Toggle a checkbox or enter a value in
+  the first, then approve, cancel or abort it. Check both the visible defaults and the actual action for the
+  second, including trust and send options.
+- **Reused rows.** Reuse the same row for another operation before the prior update is consumed. Track the
+  owner through the request, authorization, storage key, read, edit, removal and dispatch. Check both an unchanged
+  owner with a new revision and a new owner with identical content.
+- **Virtualized parents.** Open a dialog from a windowed row. Append more than one window of rows, prepend
+  history, then close the dialog. Check the actual embedded document and unsaved input survive, rendering stays
+  bounded and normal scrolling resumes. A top-layer element still unmounts with its parent.
 
 ## Security boundaries
 
@@ -44,6 +74,12 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Limits count the unit the system enforces.** Size limits in bytes when storage or transport counts bytes; leave
   room for escaping that the stored form adds.
 - **Read only after the grant.** Nothing is fetched or parsed before the permission check that guards it passes.
+- **New caller authority.** For each newly admitted client, invoke the handler directly with a claimed approval.
+  Check where the host verifies the grant, its subject, arguments, expiry and single use. Repeat after switching
+  devices or views. A prompt in a client cannot enforce a host policy against that client.
+- **Reserve the final record.** Construct the largest accepted input using the actual encoder. Include the
+  metadata, escaping, multibyte text, terminal status and error fallback. Try the limit and one byte on each
+  side. A running record that just fits may leave no space to cancel it.
 
 ## Every entry point, every surface
 
@@ -57,6 +93,20 @@ ask of your diff and an example of the defect. Go through every class for every 
   something behind a visible modal or settings page; focus and Escape must still work.
 - **The project's own tooling can express the case.** If the change adds an option, its test harness, checker,
   schema and docs accept that option too, and refuse it where it does not apply, with a message saying why.
+- **Mixed versions.** An existing RPC may reject new fields even if the protocol version matches. Check the
+  selected host's capability for reads and mutations. Exercise an older peer, an unavailable peer and an empty
+  successful result separately. Preserve supported operations and provide a recovery path.
+- **Keyboard boundaries.** Focus a real control in an embedded document. Exercise Escape handled by the child
+  and left unhandled. Check event forwarding, cancellation, document identity and which view closes.
+- **Window-wide priority.** Float one view and trigger a security prompt from a different one. Check browser
+  top-layer elements as well as ordinary portals. Try lifting another view while the prompt is active, then
+  dismiss the prompt and verify normal operation returns.
+- **Read and interaction parity.** Pair old and new clients and hosts in both directions. Exercise the first
+  action after rendering, including a large paginated reply. Require matching identity checks for the document,
+  its actions and the last page. Offer a clear fallback when the peer cannot interact.
+- **DOM variants.** Exercise HTML and SVG links, child click targets, relative URLs, fragments and rejected
+  schemes. Resolve attributes against the document base before checking the parsed protocol. Verify what the
+  receiving host actually opens.
 
 ## Generated and shared files
 

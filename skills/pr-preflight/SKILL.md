@@ -40,6 +40,14 @@ tests for changed code, the format check, and every code generator whose output 
 
 ## 3. Review the diff the way the reviewer will
 
+Trace each user-visible action from the control to the owner of the final state. Record the point where the
+action takes effect, the evidence for success, and what a competing action can still undo. Exercise one overlap
+at that point, one failed attempt followed by recovery, and one case with a second instance or older peer when
+applicable. Include behavior promised by the pull request text even when it crosses unchanged files.
+For multi-step operations, trace what the user and each caller observe on refusal, interruption, a lost reply
+and final persistence failure. For every new client, exercise the host directly without the normal UI.
+For previews and embedded views, exercise terminal states, virtualization and the exact encoded size boundary.
+
 Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
 classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix
 it, or note in one line why it cannot happen here. For a large or risky diff, also give the diff (not your
@@ -68,12 +76,19 @@ for it, and only the inserted call in the upstream file.
 
 ## 6. Answer each review round
 
-After each push the bot reviews again. For each new finding:
+Check the current head of each affected pull request. Read review summaries, architecture findings, collapsed
+sections, outside-diff comments, suggestions and inline threads, including follow-ups. Group duplicates by cause
+and keep their links. Distinguish an unreviewed head from a clean review. For a stack, trace inherited changes
+through each child, especially code moved to a shared module. Verify the fixes on the resulting heads.
+Recheck comparison links and behavioral claims after propagating fixes. Record which paths were simulated,
+which ran end to end and which still need a live environment.
+
+For each new finding:
 
 1. Read the whole finding, including its suggested fix and the analysis chain; check whether it is real by running
    the code, not by arguing.
 2. Fix it and prove the fix (step 4), or answer why it does not apply, with evidence.
-3. Run step 2 again, commit, push (with the user's word), then reply in the finding's own thread: the commit, what
+3. Run step 2 again, commit, push (with the user's word), then, when authorized to post, reply in the finding's own thread: the commit, what
    changed, how it was checked. One reply per thread. Findings that sit in the review body (outside the diff,
    nitpicks) get one comment listing each with its answer, in the review's order.
 4. When a check needs something you do not have (a device, an account), say so plainly in the thread and leave the
