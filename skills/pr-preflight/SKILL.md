@@ -58,7 +58,12 @@ just because it appears in an example.
 When fixes are in scope, use the smallest change consistent with the contract and project conventions.
 Exercise the real path with a check that fails without the fix and passes with it. Keep the decision
 under review real even if surrounding dependencies are simulated. Include the valid case, relevant
-reverse transitions and recovery. Check for the same defect in equivalent implementations.
+reverse transitions and recovery.
+
+Before publishing a fix, revisit the guarantee it changes. Find other paths that rely on the same
+assumption. Vary the order, owner or boundary that exposed the defect, then check an adjacent case
+the fix must leave alone. Include each independently usable stage of a series. Record which cases
+were exercised together and which still depend on another environment.
 Run the applicable final checks from step 2. Record any unavailable comparison or environment.
 
 ## 5. Prepare the pull request

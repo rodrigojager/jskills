@@ -48,15 +48,17 @@ The final section shows possible translations. Its examples are optional.
 - **Conflicting writers.** Interleave creation, update, trimming and deletion of the same state from
   independent actors. Check the committed result for lost edits, duplicate creation or resurrection.
   Verify protection covers every writer that can reach the resource.
-- **Handoff and removal.** Pause after selecting work and before applying it. Edit, withdraw or replace
-  one item while another is being checked. Repeat after admission and after delivery. Inspect the
-  final payload and remaining work. A failed handoff must release only its own claim.
+- **Handoff and removal.** Pause after selection, admission and delivery in turn. Replace a selected
+  item, then withdraw its replacement. Also clear the original directly. Compare what the caller
+  can inspect or revoke with every copy still eligible for delivery. Check the final payload and
+  unrelated pending work. A failed handoff must release only its own claim.
 - **Replacement in progress.** Delay two competing replacements. Complete one while the other is
   pending, then fail the remaining one. Check which work may proceed at each point and whether the
   last valid state survives a failed transition.
-- **Competing paths.** Trigger explicit, automatic and fallback routes for one logical operation,
-  including deferred and cancelled handling. Count effects at their destination. Compare with two
-  distinct operations that must both succeed, even if close together or equal in value.
+- **Competing paths.** Trigger explicit, automatic and fallback routes for one operation. Start a
+  second operation before the first deferred decision arrives. Give only one an explicit result,
+  swap their roles and reverse completion order. Include cancellation and equal inputs. Trace each
+  effect to its initiating operation at the destination. A correct total can hide a duplicate and a loss.
 
 ## 4. Completion, failure and recovery
 
@@ -124,8 +126,10 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   that share the behavior. Compare their effective results, permissions, errors and recovery. Respect
   intentional differences. Include secondary routes that bypass the usual presentation.
 - **Event ownership.** For nested or delegated handling, vary who consumes, cancels or forwards the
-  event. Include hidden internal state, boundary conditions, delayed handling and unrelated concurrent
-  activity. Check which target actually changed and whether pending work elsewhere was disturbed.
+  event and when each participant runs. Verify the intended handler still gets its chance before a
+  fallback takes over. Compare an action consumed internally with one that reaches a limit and
+  changes nothing visibly. Check which pending work should continue or stop in each case. Repeat
+  for alternate inputs and modes, including hidden state and unrelated concurrent activity.
 - **Priority and access.** Where interactions compete, exercise alternate input methods, focus changes,
   overlapping contexts and dismissal. Check the intended recipient retains priority, especially during
   approval, and normal access returns afterward.
@@ -143,9 +147,11 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   identity or authorization requirements. Check which operations remain safe. Incompatible callers
   should receive a usable recovery path without gaining broader access.
 - **Rollback.** In isolation, have the previous implementation consume newly persisted data, including
-  incomplete, cancelled and replaced state. Check whether ignored fields change semantics or permissions.
-  Verify the supported downgrade path or document which versions and data must stay isolated. Account
-  for changes made since the last compatible snapshot.
+  incomplete, cancelled and replaced state. Follow ignored fields through replay, rewriting and the
+  final decision. Verify that an older consumer cannot perform an action the new contract forbids.
+  Include a valid legacy control. Distinguish new writes from existing records and verify the supported
+  downgrade path or document which versions and data must stay isolated. Account for changes made
+  since the last compatible snapshot.
 
 ## 9. Delivery and evidence
 
