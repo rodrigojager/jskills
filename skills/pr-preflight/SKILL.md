@@ -1,113 +1,93 @@
 ---
 name: pr-preflight
-description: Before opening or updating a pull request to someone else's repository, run its own gates, review the diff the way its automated reviewer and maintainers will (races, stale async answers, identity changes, security bypasses, every entry point and surface, generated files), fix what they would flag, and write a pull request text that says what was and was not verified. Then answer each review round with a commit and evidence per thread. Use before any push to a branch meant for a third-party pull request, and for your own repository only when the user asks for it.
+description: Review changes before the first and each later push for a third-party pull request, and in the user's own repository only on request. Apply the project's checks, find failure modes across languages and architectures, verify fixes, prepare accurate PR text and follow up on automated and human review findings.
 ---
 
 # PR preflight
 
-A pull request to someone else's repository is read by people who owe you nothing, and usually first by a bot
-(CodeRabbit, Copilot review, a CI matrix). Every round a reviewer has to raise costs you a day and costs the
-maintainer patience. This skill makes the first round the last: find what they would find, before they do.
+Use the repository's contract to decide what must hold. A reviewer finding is evidence to investigate.
+A past incident suggests a question to ask. Neither dictates the implementation.
 
-**When.** Before the first push of a branch meant for a pull request to a repository the user does not own, and
-before every later push to it. For the user's own repository, only when the user asks. It does not authorize a
-push, a pull request or a comment: those still need the user's word.
+Run before the first and each subsequent push for a third-party PR. For the user's own repository,
+run only on request. Respect the requested scope, including read-only reviews. The skill grants no
+permission to push, open a PR, post comments, resolve threads or change shared tooling.
 
-## 1. Learn the house rules
+## 1. Establish the review scope
 
-Read, in the target repository, before running anything:
+- Identify the target branch, merge base and proposed head. For stacked work, inspect each incremental
+  diff and the combined result. Include unchanged callers, consumers and shared code affected by the change.
+- Read applicable contribution and agent instructions, coding standards, ownership rules, PR template,
+  issue discussion, reviewer configuration and path-specific rules. Check the actual CI jobs and build matrix.
+- Identify the supported versions, environments and compatibility promises. List the build, lint, format,
+  type, test and generation commands that apply. Respect local limits and distinguish CI-only checks.
 
-- `CONTRIBUTING*`, `AGENTS.md`, `CLAUDE.md`, the pull request template, `CODEOWNERS`;
-- the reviewer bot's configuration (`.coderabbit.yaml` and its `path_instructions`, `.github/copilot-*`): it says
-  what the bot is told to look for in each path;
-- `.github/workflows/`: the commands CI runs on a pull request are the gates you must pass locally;
-- the coding standards the project documents, and the issue the pull request answers (with its comments).
+## 2. Plan and run the repository checks
 
-Write down the gate commands: build, every lint configuration (a project may have more than one), type check, the
-tests for changed code, the format check, and every code generator whose output is committed.
+Use focused checks while iterating. Run required final checks on the resulting diff at the stage and
+frequency the project specifies. Cover each affected language, package and configuration.
 
-## 2. Run the gates on the diff
+- Regenerate affected tracked outputs with the project's tools. Inspect the changes and verify a second
+  run is stable. Keep formatting scoped and preserve unrelated work.
+- Reproduce suspected baseline failures on the same base and configuration in isolation when feasible.
+  If comparison is unavailable, record the cause as unconfirmed.
+- When a configured local review tool is available and permitted, include its findings in the review.
+  Verify them against the current code and contract.
 
-- Run every generator whose output is versioned, then check that the tree did not change. A stale generated file
-  is a finding (and a bot often flags the generated file's content too; say in the pull request that it is
-  generated and by which command).
-- Lint and format only the files you changed. Never reformat upstream files: an unrelated reformat buries the real
-  diff and gets the pull request rejected.
-- Run the tests for changed code. A failure that also happens on the base branch is not yours: prove it by running
-  it there, and say so in the pull request.
-- When the reviewer bot ships a local CLI (for example `coderabbit review --plain`) and it is installed, run it on
-  the branch and treat its output as one more reviewer, not as the verdict.
+## 3. Review by behavior
 
-## 3. Review the diff the way the reviewer will
+Read [the checklist](references/checklist.md). Scan every category for applicability, then use the
+relevant probes for each affected behavior. Translate roles into this project's terms. A caller might be
+a function, a scheduled task or a person. A result might be a return value, a durable change or a published
+artifact. Skip scenarios whose preconditions do not exist. Never require a particular framework or topology
+just because it appears in an example.
 
-Trace each user-visible action from the control to the owner of the final state. Record the point where the
-action takes effect, the evidence for success, and what a competing action can still undo. Exercise one overlap
-at that point, one failed attempt followed by recovery, and one case with a second instance or older peer when
-applicable. Include behavior promised by the pull request text even when it crosses unchanged files.
-For multi-step operations, trace what the user and each caller observe on refusal, interruption, a lost reply
-and final persistence failure. For every new client, exercise the host directly without the normal UI.
-For previews and embedded views, exercise terminal states, virtualization and the exact encoded size boundary.
-Separate permission to inspect from permission to mutate. Revoke access while a lookup is pending. Replace
-one owner while another lookup is still running and inspect what the final consumer actually receives.
-For each operation with side effects, lose a reply at each hop while keeping the other connections healthy.
-Check the warning, the block on retries and recovery after the initiating view unmounts. For multi-step
-writes, fail persistence and publication independently and read back what a new client sees.
-Interrupt the caller after dispatch but before a reply. Reopen with a fresh client and race two instances
-against the same saved state. Recheck authority and ownership at the last handoff after any wait.
-For a terminal update, refuse both publication attempts and inspect the live consumer before reloading.
-Compare preview, completion, cancellation and recovery against the actions the host actually accepts.
-Delay a write across owner replacement and fail the replacement itself. Lose the cleanup reply after
-the delete commits, then verify the original caller can continue without reloading.
-Trace competing handlers for a single gesture. Exercise preview shortcuts with remembered grants and
-pause discovery inside the adapter. Retry from another page while execution is still active, then lose
-the first reply. For persisted authority changes, check which host can safely reopen upgraded data.
-
-Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
-classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix
-it, or note in one line why it cannot happen here. For a large or risky diff, also give the diff (not your
-conclusions) to a fresh subagent and ask it to find what the checklist misses.
-
-Fix with the smallest change that follows the repository's style: new behaviour in new files where the project asks
-for it, and only the inserted call in the upstream file.
+1. State the guarantee and its scope. Identify the inputs, who owns the decision, where the result takes
+   effect and what the next consumer can observe. For pure computations, use the input and output contract.
+2. Trace all routes that can produce the same effect. Check the promises made in the PR, including behavior
+   outside the edited lines. Locate any gap between checking a condition and relying on it.
+3. Pick a realistic way to break each relevant guarantee. Change one condition at a time and compare
+   with a valid control. Where order matters, pause at the boundary, let a competing action finish,
+   then resume. Prefer controlled ordering over delays.
+4. Record the path, trigger, expected and observed outcomes, and impact. Group duplicates by cause.
+   Distinguish a reproduced defect, a conclusion supported by code and an untested risk. For a large or
+   risky diff, give a fresh independent reviewer the diff and contract without your conclusions when
+   delegation is available and permitted.
 
 ## 4. Prove each fix
 
-- Each fix gets a run that fails without it: a unit test, a script against the real code, or the app driven by
-  automation. Prefer the project's own test style.
-- A state that can change gets tested in both directions (on to off and off to on), and the path a user reaches
-  gets tested through that path, not through a mock of the function you changed. Reviewers notice when a test mocks
-  the very thing under review.
-- What cannot be checked here (a real phone, another operating system, a paid service, a paired server) is listed,
-  not glossed over.
+When fixes are in scope, use the smallest change consistent with the contract and project conventions.
+Exercise the real path with a check that fails without the fix and passes with it. Keep the decision
+under review real even if surrounding dependencies are simulated. Include the valid case, relevant
+reverse transitions and recovery. Check for the same defect in equivalent implementations.
+Run the applicable final checks from step 2. Record any unavailable comparison or environment.
 
-## 5. Write the pull request text
+## 5. Prepare the pull request
 
-- What changed and why, in the project's own vocabulary; the issue it fixes (`Fixes #N` when it does).
-- How it was checked: the gates, the tests added, the journeys run.
-- **Not verified**: the explicit list from step 4. A reviewer trusts a pull request that names its gaps.
-- Generated files and pre-existing test failures, explained in one line each.
-- No claim you did not prove. No links to private material.
+Use the project's template and vocabulary. Explain the change, rationale, issue relationship and material
+risks. Use a closing reference only when the change resolves the issue. Document compatibility and
+rollback when relevant. Name changed generated outputs and their commands, verified baseline failures,
+checks run and verification gaps. Distinguish end-to-end runs, simulations and static review. Keep private
+material out of public text.
 
-## 6. Answer each review round
+## 6. Follow up on each review round
 
-Check the current head of each affected pull request. Read review summaries, architecture findings, collapsed
-sections, outside-diff comments, suggestions and inline threads, including follow-ups. Group duplicates by cause
-and keep their links. Revisit open threads from all prior rounds, including outdated lines. Map each finding
-to a current code path, the commit carrying its fix and a reproduction result. Track code verification and
-thread resolution separately. Distinguish an unreviewed head from a clean review. For a stack, trace inherited changes
-through each child, especially code moved to a shared module. Verify the fixes on the resulting heads.
-Recheck comparison links and behavioral claims after propagating fixes. Record which paths were simulated,
-which ran end to end and which still need a live environment.
+- Check each current head and the revision actually reviewed. Inspect summaries, architecture findings,
+  collapsed sections, suggestions, comments outside the diff and unresolved threads from every round,
+  including outdated locations. A skipped or pending review gives no verdict.
+- Trace each finding to the current implementation. Keep links to duplicates. Verify the reported failure
+  and suggested remedy independently. For each item, give evidence of the fix, why it does not apply,
+  or what remains unverified. Include the relevant commit when available.
+- Repeat steps 2 through 5 for changes. Propagate fixes through dependent branches, including moved code.
+  Verify the resulting heads, comparison links and PR claims. Track code status and thread status separately.
+- When authorized, publish changes and answer each thread once with its evidence. Group findings that
+  have no thread in one response in review order. Leave unresolved verification gaps open.
 
-For each new finding:
+## 7. Generalize lessons when updating the skill
 
-1. Read the whole finding, including its suggested fix and the analysis chain; check whether it is real by running
-   the code, not by arguing.
-2. Fix it and prove the fix (step 4), or answer why it does not apply, with evidence.
-3. Run step 2 again, commit, push (with the user's word), then, when authorized to post, reply in the finding's own thread: the commit, what
-   changed, how it was checked. One reply per thread. Findings that sit in the review body (outside the diff,
-   nitpicks) get one comment listing each with its answer, in the review's order.
-4. When a check needs something you do not have (a device, an account), say so plainly in the thread and leave the
-   thread open: a bot does not close a finding without the evidence it asked for.
+When a checklist update is in scope, extract the condition that made the defect possible, the guarantee
+that failed and an observation that would distinguish a fix from a false positive. Strengthen an existing
+check first. Add a class only when it catches a distinct failure.
 
-Then add what the round taught you to the checklist, as a class of problem, not as the project's detail.
+Test the wording against a different language or architecture and a case where the guarantee does not
+apply. If the rule needs the original product, library, event name or storage layout, rewrite it.
+Keep useful implementation details in labeled examples. Avoid prescribing one fix for every project.
