@@ -188,6 +188,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   unsupported version, the first supported version and an old input without the field. Preserve
   intentional differences between strict publishing and permissive reading. Check optional APIs
   independently when older consumers can use them without opting into the new format.
+  Take legacy controls from existing producers or fixtures. Keep their original minimum versions,
+  including declarations tolerated before validation existed. Removing the new field from a modern
+  example can hide a check that now rejects unrelated legacy fields.
 - **Legacy identity.** Try the same older request against original data and a replacement with stricter
   identity or authorization requirements. Check which operations remain safe. Incompatible callers
   should receive a usable recovery path without gaining broader access.
