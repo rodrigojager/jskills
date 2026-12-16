@@ -52,6 +52,9 @@ one owner while another lookup is still running and inspect what the final consu
 For each operation with side effects, lose a reply at each hop while keeping the other connections healthy.
 Check the warning, the block on retries and recovery after the initiating view unmounts. For multi-step
 writes, fail persistence and publication independently and read back what a new client sees.
+Interrupt the caller after dispatch but before a reply. Reopen with a fresh client and race two instances
+against the same saved state. Recheck authority and ownership at the last handoff after any wait.
+For a terminal update, refuse both publication attempts and inspect the live consumer before reloading.
 
 Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
 classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix

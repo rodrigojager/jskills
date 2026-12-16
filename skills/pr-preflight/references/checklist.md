@@ -44,6 +44,10 @@ ask of your diff and an example of the defect. Go through every class for every 
   Simulate a busy queue, a closed sink and a failed sink. Read the first completed record before any retry
   and again after a restart. It must resolve to a result or an explicit terminal fallback. Release a delayed
   retry after deleting or replacing the target. Check the expected revision at application time.
+- **Terminal delivery without a notification.** Cancel a running operation with no completion record.
+  Refuse both the update and its retry. Leave the consumer mounted and the original revision unchanged.
+  Check that it learns of the cancellation exactly once and stops polling. Repeat with a saved result,
+  then evict the cache or restart. A missing result must never be reported as a confirmed cancellation.
 - **One lost reply at a time.** Keep the client connected and expire the provider deadline after a write.
   Then deliver a valid result to the host but exceed the client limit, expire a part or corrupt the last part.
   Compare with a refusal before dispatch and a tool-reported failure. Check both wire and UI for an unknown
@@ -70,19 +74,28 @@ ask of your diff and an example of the defect. Go through every class for every 
   bounded and normal scrolling resumes. A top-layer element still unmounts with its parent.
 - **Recheck at consumption.** Queue data from one view, replace the view, then send without a successor
   update. Repeat with a successor update and with an empty clear. Hold a second lookup open while changing
-  the first entry. Check the exact outbound payload for stale data, duplicates and lost concurrent edits.
+  the first entry. Replace the owner again after reservation and while waiting for admission. Inspect
+  the payload at each provider's actual send for stale data, duplicates and lost concurrent edits.
 - **Parent and child lifetimes.** End a root operation while an independent child runs. Check the child
   still receives its own result. Interrupt each scope separately, then shut down the owner. Confirm only
   the affected operations settle each time.
 - **Uncertainty outlives a view.** Unmount a row before and after a lost reply. Open it twice, including a
   collapsed or failed load. Verify both instances show the warning and stop calls until acknowledgement.
   Finish a concurrent success and acknowledge an older warning after a newer loss. Neither may erase the
-  newer block. Check isolation by client, session, item and view. Document what survives a restart.
+  newer block. Check isolation by host, session, item and view. Verify acknowledgement clears stale errors.
+- **Crash before reply.** Where duplicate effects matter, require a durable receipt or reservation before
+  dispatch. Refuse the write, delay it and abort during the wait. Count actual sends in each case. Kill
+  the caller immediately after dispatch, open a fresh page with a new client and check recovery before retry.
+- **Concurrent writers.** Open two independent pages on one store. Race reservations, then let a stale
+  page clear a newer warning. Check conditional writes at the storage boundary, including an older peer
+  that lacks the operation. Serialization inside one page cannot protect the other.
 
 ## Security boundaries
 
 - **Prove intent with something the attacker cannot forge.** A message channel, a flag or a field the untrusted side
-  can read or write is not proof of a user's press, consent or origin.
+  can read or write is not proof of a user's press, consent or origin. From inside a real embedded document,
+  read its frame name and replay public messages with those values. Try synthetic and genuine gestures.
+  Verify any trusted channel stays private to the bootstrap code and retires with the document.
 - **Validate after normalization.** Check a host name, path or URL after the parser normalizes it: trailing dots,
   case, percent-decoding, Unicode forms and `..` turn a refused value into an accepted one.
 - **Encode for the place the value is written.** A value written into an HTML attribute, a URL, a shell command or a
@@ -99,7 +112,8 @@ ask of your diff and an example of the defect. Go through every class for every 
   metadata, escaping, multibyte text, terminal status and error fallback. Try the limit and one byte on each
   side. A running record that just fits may leave no space to cancel it.
 - **Read access and write access.** Inspect a record while authorized, revoke membership during the lookup,
-  then request removal with a valid version. Exercise combined read and mutation handlers, including early
+  retain access to history and try to inspect live data again. Require current read authority before
+  returning data. Request removal with a valid version. Exercise combined handlers, including early
   returns for conditional deletes and empty clears. Require current write authority at the mutation.
 
 ## Every entry point, every surface
@@ -124,13 +138,16 @@ ask of your diff and an example of the defect. Go through every class for every 
   dismiss the prompt and verify normal operation returns.
 - **Read and interaction parity.** Pair old and new clients and hosts in both directions. Exercise the first
   action after rendering, including a large paginated reply. Require matching identity checks for the document,
-  its actions and the last page. Offer a clear fallback when the peer cannot interact.
+  its actions and the last page. Try a row-only request against both an old row and its versioned
+  replacement. If identity is missing, verify a static upgrade notice exposes no live content or actions.
 - **DOM variants.** Exercise HTML and SVG links, child click targets, relative URLs, fragments and rejected
   schemes. Resolve attributes against the document base before checking the parsed protocol. Verify what the
   receiving host actually opens.
 - **Controls independent of content.** Fail a document read after it creates pending state. Keep inspection,
   removal and safety notices reachable when the document is missing, collapsed or retrying. Exercise the
-  control and document retries independently.
+  control and document retries independently. Disable presentation with pending state still active.
+  Verify authorized controls remain usable without loading the document. Revoke access and check stale
+  content disappears.
 - **Retained documents.** Edit the document, collapse it, then deliver completion or cancellation. Fail
   one refresh and retry while collapsed. Check the original document receives exactly one terminal update,
   preserves the edit and does not receive a duplicate when reopened.
