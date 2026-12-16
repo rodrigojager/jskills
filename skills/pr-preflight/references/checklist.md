@@ -71,6 +71,8 @@ The final section shows possible translations. Its examples are optional.
 - **Deferred cleanup.** Start reuse before old cleanup completes. Hold dependent work open while its
   owner exits normally, fails or is cancelled. Verify required work finishes before release, cleanup
   affects only its own resources and later operations still work.
+  When a function returns unfinished work from a managed scope, delay the last use until after
+  the function returns. Check both a still-valid dependency and one revoked during the delay.
 - **Queued decisions.** Change input, permission or defaults for one request, then approve, reject or
   interrupt it. Inspect the following request's initial state and actual effect. Only intentionally
   shared choices may carry over.
@@ -271,6 +273,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
 - **Shipping artifacts.** Verify the final integrated revision using the supported checkout and build
   process. Check affected generated outputs for reproducibility, including platform conversions,
   packaged resources and shared dependencies.
+  After moving or extracting code, compare the old and new membership of generated policy lists.
+  Check for protections lost through file boundaries, annotations or discovery rules even when
+  regeneration succeeds. Verify retained entries as well as intended additions and removals.
   Trace warnings in generated code to the exact producing source and compare the flagged operation
   with the base. Rebuild with pinned inputs. Separate byte equality, renaming by a minifier and
   behavior changes. Record unexplained differences even when an existing pattern predates the patch.
