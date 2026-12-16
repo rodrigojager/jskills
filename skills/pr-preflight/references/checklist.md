@@ -59,6 +59,8 @@ The final section shows possible translations. Its examples are optional.
   second operation before the first deferred decision arrives. Give only one an explicit result,
   swap their roles and reverse completion order. Include cancellation and equal inputs. Trace each
   effect to its initiating operation at the destination. A correct total can hide a duplicate and a loss.
+  Reject the preferred route before admission and after it starts. Identify what evidence retires
+  the fallback. Preserve eligibility checks and avoid replaying an effect with an unknown outcome.
 
 ## 4. Completion, failure and recovery
 
@@ -72,6 +74,9 @@ The final section shows possible translations. Its examples are optional.
   Check the live consumer with no further events, then reopen after cache eviction or restart. Verify
   progress stops when appropriate, terminal effects occur once and missing evidence cannot turn into
   a false claim of success, failure or cancellation.
+  Evict intermediate state while work is pending. Let a consumer observe a provisional answer,
+  then publish the authoritative result. Verify the same consumer notices and adopts the change
+  without requiring a restart or delivering the same terminal effect twice.
 - **Recovery.** Fail the initial attempt and a later refresh independently. Check retry limits, explicit
   recovery where offered and cancellation when work ends. Recover through a different route. A current
   success should retire its error, while stale recovery must preserve a newer failure.
@@ -130,6 +135,8 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   fallback takes over. Compare an action consumed internally with one that reaches a limit and
   changes nothing visibly. Check which pending work should continue or stop in each case. Repeat
   for alternate inputs and modes, including hidden state and unrelated concurrent activity.
+  Separate stopping propagation from cancelling the underlying operation. Check each independently.
+  Where direction matters, derive the real limits and test both origins, including reversed ranges.
 - **Priority and access.** Where interactions compete, exercise alternate input methods, focus changes,
   overlapping contexts and dismissal. Check the intended recipient retains priority, especially during
   approval, and normal access returns afterward.
@@ -175,6 +182,8 @@ These examples demonstrate how to select a probe. Substitute the mechanisms pres
 | One operation has one intended effect | A browser link has both a delegated handler and a default action | A Java consumer retries a write after losing a broker acknowledgement |
 | Ownership is valid when work takes effect | Replace a C++ object before an old callback runs | Revoke a grant while a Go worker waits for a dependency |
 | An inner action leaves unrelated work alone | Scroll inside a closed shadow root during outer navigation | Let a nested command handler consume a cancellation before the parent sees it |
+| A fallback stays eligible until the preferred route succeeds | Refuse a reservation when a queue is full | Decline a request in a middleware chain before a worker accepts it |
+| A live consumer can recover from incomplete evidence | Publish a corrected balance after cache eviction | Finish a build after a watcher reports missing output |
 | Old readers preserve the contract | Reopen migrated records with an older service | Load a new configuration with an older CLI that ignores unknown fields |
 
 A pure transformation with no shared state or side effects can need boundary and representation checks
