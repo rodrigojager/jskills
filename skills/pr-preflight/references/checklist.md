@@ -12,6 +12,16 @@ The final section shows possible translations. Its examples are optional.
 - **Conversions.** Follow values through parsing, normalization, conversion, storage and output.
   Try equivalent representations, precision or unit changes and a round trip. Check for unintended
   collisions, truncation, overflow or a changed interpretation at the last consumer.
+- **Shared representations.** When distinct kinds share a label, handler or intermediate type,
+  inspect every consumer that infers identity or capabilities from it. Exercise mixed and unsupported-only
+  inputs. Check membership, ordering, selection, references, history and restoration after filtering.
+  Keep supported neighbors intact. A shared presentation category need not imply a shared wire format.
+  Put the new kind between two distinct supported neighbors and select it. Navigate both ways with
+  a stale selection in the other identity space. Then select a valid item outside the shared view
+  and verify that the stale selection in the shared view cannot override it.
+- **Placement.** Supply only an anchor in a nondefault container. Check both the chosen container
+  and the position after filtering. Repeat with a conflicting explicit target, a hidden neighbor
+  and a missing anchor. Use the documented precedence and check whether defaults run too early.
 - **Capacity.** Identify the unit and limit at each stage. Measure the actual encoded form just below,
   at and above each limit. Include metadata, escaping, expansion and completion or error information.
   An accepted input must still permit a valid outcome. Check what remains readable after a partial write.
@@ -24,12 +34,24 @@ The final section shows possible translations. Its examples are optional.
 - **Scope.** Trace identity through lookup, caching, authorization, mutation, removal and delivery.
   Start without an identity, supply it later and switch owners during a read. No previous owner's
   result should be exposed while the new one is unresolved.
+  For one-shot readiness, record what the first instance receives and what happens when identity
+  becomes known. Distinguish an update in place from replacement. Verify nullability, lifecycle
+  and examples against both observations and a permanently unscoped instance.
+  Where uniqueness depends on scope, create the same key under separate owners, then combine
+  their state by explicit transfer, automatic return and recovery. Check which instance survives,
+  whether dependent state follows it, and that a third owner and distinct keys remain independent.
+  Respect contracts that permit multiple instances.
 - **Reuse.** Compare a new revision of the same object with a different object using the same key or
   identical content. Complete an old read, write, clear and cleanup after reuse. Check the successor's
   actual state, including writes that appear to do nothing.
 - **Independent lifetimes.** Identify what should survive suspension, restart, replacement and parent
   termination. End parent and child separately. Confirm dependent work settles and independent work
   remains usable. Check both premature release and resources retained after their last user.
+- **Cancellation boundaries.** Trace the native cancellation mechanism from owner to final operation.
+  Justify new controllers, token conversions and adapters against existing conventions. Check already
+  cancelled inputs, propagation in flight, preservation of reasons, late completion and disposal on
+  every exit. End one subscriber while a sibling still needs the result. An adapter must live through
+  the last dependent operation and release its listeners afterward.
 - **Deferred cleanup.** Start reuse before old cleanup completes. Hold dependent work open while its
   owner exits normally, fails or is cancelled. Verify required work finishes before release, cleanup
   affects only its own resources and later operations still work.
@@ -52,6 +74,11 @@ The final section shows possible translations. Its examples are optional.
   item, then withdraw its replacement. Also clear the original directly. Compare what the caller
   can inspect or revoke with every copy still eligible for delivery. Check the final payload and
   unrelated pending work. A failed handoff must release only its own claim.
+  Also edit or withdraw one item while another is being checked.
+  When merging duplicates, include two matching pairs and one unrelated transfer. Fail the second
+  removal and the unrelated transfer separately. Between selection and commit, remove, replace or
+  reassign the intended survivor. Check owner, identity, key and source-only state on both sides.
+  Repeat on automatic return. Verify atomicity or the promised partial outcome and recovery.
 - **Replacement in progress.** Delay two competing replacements. Complete one while the other is
   pending, then fail the remaining one. Check which work may proceed at each point and whether the
   last valid state survives a failed transition.
@@ -61,12 +88,16 @@ The final section shows possible translations. Its examples are optional.
   effect to its initiating operation at the destination. A correct total can hide a duplicate and a loss.
   Reject the preferred route before admission and after it starts. Identify what evidence retires
   the fallback. Preserve eligibility checks and avoid replaying an effect with an unknown outcome.
+  Compare one operation reached twice with two distinct operations that must both succeed.
 
 ## 4. Completion, failure and recovery
 
 - **Acknowledgement.** Establish what success promises at each stage. Delay or refuse acceptance,
   execution, persistence and publication separately. Verify callers can tell which stage succeeded.
   A handoff can meet a queueing contract while the final result remains pending.
+  Accept the command but stall the independent stream that makes the result visible. Inspect the
+  caller's actual status and retry behavior before and after late delivery. Compare with outright
+  refusal and immediate visibility. A timeout alone cannot prove absence or justify replay.
 - **Partial completion.** Fail a later step after earlier effects commit. Exhaust retries, delay a retry
   across target replacement and fail the recovery path itself. Inspect intermediate visibility, final
   state and any compensation from both an existing consumer and a fresh one.
@@ -83,6 +114,9 @@ The final section shows possible translations. Its examples are optional.
 - **Failure visibility.** Check what each caller can observe and still do when the primary result is
   stale, hidden or unavailable. Keep necessary recovery and safety controls reachable independently.
   Do not expose protected data or enable unsafe actions to explain a pending effect.
+- **Discarded results.** Trace ignored return values, empty handlers and detached asynchronous work
+  to the final effect. Exercise zero affected records, an asynchronous rejection and an early exit.
+  Establish who owns reporting, cleanup and retry when the initiating caller has already returned.
 
 ## 5. Retries and duplicate effects
 
@@ -150,6 +184,10 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Exercise missing capabilities, rejected fields, unavailable dependencies and empty success separately.
   Check initial reads, follow-up actions and the final part of a result. A shared version label alone
   does not establish support for a specific operation.
+  Cross every supported input format with each validation mode. For each new field, test the last
+  unsupported version, the first supported version and an old input without the field. Preserve
+  intentional differences between strict publishing and permissive reading. Check optional APIs
+  independently when older consumers can use them without opting into the new format.
 - **Legacy identity.** Try the same older request against original data and a replacement with stricter
   identity or authorization requirements. Check which operations remain safe. Incompatible callers
   should receive a usable recovery path without gaining broader access.
@@ -159,18 +197,32 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Include a valid legacy control. Distinguish new writes from existing records and verify the supported
   downgrade path or document which versions and data must stay isolated. Account for changes made
   since the last compatible snapshot.
+  Check changes in meaning even when no permissions change.
+  Save a mixed record with identity, relative placement and local metadata. Use the previous reader
+  and writer to edit a different item, then reopen with the new version. Verify the edit and the
+  original item together. Repeat with an intentional deletion by the new writer to detect unintended
+  restoration. Cover full and incremental writes where they have different paths.
+  If versions can overlap, pause an old writer across a migration or deletion, then resume it
+  and deliver an earlier event. Check the changed record and a still-valid neighbor independently.
 
 ## 9. Delivery and evidence
 
 - **Shipping artifacts.** Verify the final integrated revision using the supported checkout and build
   process. Check affected generated outputs for reproducibility, including platform conversions,
   packaged resources and shared dependencies.
+  Trace warnings in generated code to the exact producing source and compare the flagged operation
+  with the base. Rebuild with pinned inputs. Separate byte equality, renaming by a minifier and
+  behavior changes. Record unexplained differences even when an existing pattern predates the patch.
 - **Public contract.** Trace added or changed options through discovery, validation, tooling, tests,
   documentation and examples. Try accepted and refused combinations. Confirm diagnostics explain the
   restriction and old names remain only where compatibility requires them.
 - **Regression evidence.** Exercise the real decision and inspect the next consumer. Include both
   directions of reversible changes. Separate verified outcomes from simulations, inferred behavior and
   unavailable environments. Check that claims and links describe the final revision.
+- **Cost and maintainability.** Identify work multiplied by input size, frequency, fan-out or repeated
+  registration. Compare realistic load and resource use with the base. Trace divergent implementations
+  and duplicated policy to a concrete failure or maintenance burden. Separate measurement from inference.
+  Check existing abstractions and platform-specific lifecycles before proposing another dependency.
 
 ## Illustrative translations
 
@@ -185,6 +237,9 @@ These examples demonstrate how to select a probe. Substitute the mechanisms pres
 | A fallback stays eligible until the preferred route succeeds | Refuse a reservation when a queue is full | Decline a request in a middleware chain before a worker accepts it |
 | A live consumer can recover from incomplete evidence | Publish a corrected balance after cache eviction | Finish a build after a watcher reports missing output |
 | Old readers preserve the contract | Reopen migrated records with an older service | Load a new configuration with an older CLI that ignores unknown fields |
+| A restricted view keeps only valid references | Export a filtered graph and resolve every edge | Restore a selection after removing unsupported content types |
+| A decision remains valid until use | Interleave two reservations with a commit and a rollback | Change eligibility while a background task is queued |
+| A pending action blocks only conflicting work | Try a second submission while the first is saving | Cancel one consumer of a shared stream |
 
 A pure transformation with no shared state or side effects can need boundary and representation checks
 without any retry or authorization scenario. A system that explicitly permits repeated delivery may
