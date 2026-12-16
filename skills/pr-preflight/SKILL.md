@@ -47,6 +47,11 @@ applicable. Include behavior promised by the pull request text even when it cros
 For multi-step operations, trace what the user and each caller observe on refusal, interruption, a lost reply
 and final persistence failure. For every new client, exercise the host directly without the normal UI.
 For previews and embedded views, exercise terminal states, virtualization and the exact encoded size boundary.
+Separate permission to inspect from permission to mutate. Revoke access while a lookup is pending. Replace
+one owner while another lookup is still running and inspect what the final consumer actually receives.
+For each operation with side effects, lose a reply at each hop while keeping the other connections healthy.
+Check the warning, the block on retries and recovery after the initiating view unmounts. For multi-step
+writes, fail persistence and publication independently and read back what a new client sees.
 
 Go through [the checklist](references/checklist.md) for every changed function, file and surface. These are the
 classes of findings automated reviewers and maintainers raise most on real pull requests. For each item, either fix
@@ -78,7 +83,9 @@ for it, and only the inserted call in the upstream file.
 
 Check the current head of each affected pull request. Read review summaries, architecture findings, collapsed
 sections, outside-diff comments, suggestions and inline threads, including follow-ups. Group duplicates by cause
-and keep their links. Distinguish an unreviewed head from a clean review. For a stack, trace inherited changes
+and keep their links. Revisit open threads from all prior rounds, including outdated lines. Map each finding
+to a current code path, the commit carrying its fix and a reproduction result. Track code verification and
+thread resolution separately. Distinguish an unreviewed head from a clean review. For a stack, trace inherited changes
 through each child, especially code moved to a shared module. Verify the fixes on the resulting heads.
 Recheck comparison links and behavioral claims after propagating fixes. Record which paths were simulated,
 which ran end to end and which still need a live environment.

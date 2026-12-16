@@ -40,6 +40,14 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Lost replies.** Disconnect before sending and after a committed write, then reconnect. The latter has an
   unknown outcome. Verify the user and the calling program see that distinction. Check retries at the execution
   boundary. Require a stable invocation ID and deduplication or reconciliation before promising safe replay.
+- **Separate storage from publication.** Store a final result successfully, then refuse its follow-up write.
+  Simulate a busy queue, a closed sink and a failed sink. Read the first completed record before any retry
+  and again after a restart. It must resolve to a result or an explicit terminal fallback. Release a delayed
+  retry after deleting or replacing the target. Check the expected revision at application time.
+- **One lost reply at a time.** Keep the client connected and expire the provider deadline after a write.
+  Then deliver a valid result to the host but exceed the client limit, expire a part or corrupt the last part.
+  Compare with a refusal before dispatch and a tool-reported failure. Check both wire and UI for an unknown
+  outcome and count executions through recovery.
 
 ## Identity and lifecycle
 
@@ -60,6 +68,16 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Virtualized parents.** Open a dialog from a windowed row. Append more than one window of rows, prepend
   history, then close the dialog. Check the actual embedded document and unsaved input survive, rendering stays
   bounded and normal scrolling resumes. A top-layer element still unmounts with its parent.
+- **Recheck at consumption.** Queue data from one view, replace the view, then send without a successor
+  update. Repeat with a successor update and with an empty clear. Hold a second lookup open while changing
+  the first entry. Check the exact outbound payload for stale data, duplicates and lost concurrent edits.
+- **Parent and child lifetimes.** End a root operation while an independent child runs. Check the child
+  still receives its own result. Interrupt each scope separately, then shut down the owner. Confirm only
+  the affected operations settle each time.
+- **Uncertainty outlives a view.** Unmount a row before and after a lost reply. Open it twice, including a
+  collapsed or failed load. Verify both instances show the warning and stop calls until acknowledgement.
+  Finish a concurrent success and acknowledge an older warning after a newer loss. Neither may erase the
+  newer block. Check isolation by client, session, item and view. Document what survives a restart.
 
 ## Security boundaries
 
@@ -80,6 +98,9 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **Reserve the final record.** Construct the largest accepted input using the actual encoder. Include the
   metadata, escaping, multibyte text, terminal status and error fallback. Try the limit and one byte on each
   side. A running record that just fits may leave no space to cancel it.
+- **Read access and write access.** Inspect a record while authorized, revoke membership during the lookup,
+  then request removal with a valid version. Exercise combined read and mutation handlers, including early
+  returns for conditional deletes and empty clears. Require current write authority at the mutation.
 
 ## Every entry point, every surface
 
@@ -107,6 +128,12 @@ ask of your diff and an example of the defect. Go through every class for every 
 - **DOM variants.** Exercise HTML and SVG links, child click targets, relative URLs, fragments and rejected
   schemes. Resolve attributes against the document base before checking the parsed protocol. Verify what the
   receiving host actually opens.
+- **Controls independent of content.** Fail a document read after it creates pending state. Keep inspection,
+  removal and safety notices reachable when the document is missing, collapsed or retrying. Exercise the
+  control and document retries independently.
+- **Retained documents.** Edit the document, collapse it, then deliver completion or cancellation. Fail
+  one refresh and retry while collapsed. Check the original document receives exactly one terminal update,
+  preserves the edit and does not receive a duplicate when reopened.
 
 ## Generated and shared files
 
