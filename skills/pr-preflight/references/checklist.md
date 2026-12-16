@@ -31,6 +31,11 @@ The final section shows possible translations. Its examples are optional.
   Distinguish an omitted destination from an explicit one that disappears before use. Keep a valid
   anchor elsewhere. Compare a populated container, empty placeholders and no container against
   an established sibling operation. Verify both the reply and where the item actually ended up.
+  For operations that can reuse a result, distinguish requirements for access from requirements
+  for creation. Delay publication to the caller, remove the requested destination and repeat the
+  logical request with a fresh attempt ID. Compare an accessible match, an out-of-scope match
+  and no match. Check the returned identity, any incidental allocations and the final location.
+  Keep validation that applies to every request, including conflicts with an occupied ID.
 - **Capacity.** Identify the unit and limit at each stage. Measure the actual encoded form just below,
   at and above each limit. Include metadata, escaping, expansion and completion or error information.
   An accepted input must still permit a valid outcome. Check what remains readable after a partial write.
@@ -196,6 +201,12 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   intentional differences. Include secondary routes that bypass the usual presentation.
   Feed the same record to each early return or alternate layout. Check that each required
   result appears once, including when optional details are suppressed.
+- **Whole selection.** When one view combines items from different owners, compare the visible
+  selection with the exact members the executor can act on. Exercise individual and bulk paths
+  with a mixed selection, a fully eligible one and a restricted item outside the selection.
+  Change membership after the action is offered but before invocation. Verify what is offered,
+  dispatched and actually affected. If partial success is supported, check how the caller learns
+  which items are excluded. An atomic operation over a subset can still break a whole-set promise.
 - **Event ownership.** For nested or delegated handling, vary who consumes, cancels or forwards the
   event and when each participant runs. Verify the intended handler still gets its chance before a
   fallback takes over. Compare an action consumed internally with one that reaches a limit and
@@ -243,6 +254,11 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   and writer to edit a different item, then reopen with the new version. Verify the edit and the
   original item together. Repeat with an intentional deletion by the new writer to detect unintended
   restoration. Cover full and incremental writes where they have different paths.
+  If recovery relies on neighboring records, have the old writer remove the immediate anchor
+  while a more distant one survives, and add a new neighbor in the same edit. Repeat with no
+  original anchor left. Check recovered relationships and order alongside the newer edits after
+  another save and reload. Verify the fallback when exact placement is no longer meaningful.
+  Restoring the item alone can mask a lost relationship or a resurrected deletion.
   Repeat with an inactive parent containing only the new kind. Let the old writer omit empty
   collections and the parent itself. Contrast a still-existing parent with a deleted one and a
   namesake in another scope. Identify the independent evidence of existence used for recovery.

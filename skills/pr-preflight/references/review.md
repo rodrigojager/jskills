@@ -17,6 +17,10 @@
    Compare the same decision across branches. A search for the new name alone misses omissions.
    Trace filters both where candidates enter and where a destination is chosen. Pair default
    lookups with their missing-key branches and empty-output writers with early returns on read.
+   Trace validation and allocation in wrappers before a reuse lookup. Pair single-item guards
+   with bulk entry points and compare the source collections used for display and execution.
+   For relative restoration, locate where anchors are chosen and where deleted records are
+   filtered out. Check whether that order still works after intervening edits.
    For multi-step changes, locate the first externally visible write and every later refusal,
    including translation failures in alternate adapters. Inspect what each return leaves behind.
 3. Intersect each match with the relevant hunks. Convert zero-based, end-exclusive coordinates
