@@ -229,7 +229,14 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Repeat from a different participant and from the enclosing collection's return or close action.
   Add an item known only to the source after separation. Try a stale or empty inventory at the
   coordinator. Before discarding the source, verify that each promised item arrives or the
-  source stays usable and the initiator learns why. Distinguish explicit discard from return.
+  source stays usable and the initiator learns why. Classify each exit by what it promises to
+  preserve. A close action that hands work back is a transfer, even if it is labeled as a close.
+  Replay the same mixed state through the normal action, a host-initiated close and any other
+  supported exit that can still be cancelled. Include indirect teardown when moving the last
+  tracked item. Repeat with one tracked item remaining to detect overblocking.
+  Check that refusal prevents the final teardown,
+  then remove the blocker and retry. Contrast with explicit discard and recovery after loss
+  of the source, where the same guarantee may not apply.
   Delay a new arrival through the final handoff and exercise cancellation, retry and teardown.
   Mix populated and empty subcollections. A transfer that enumerates only items can leave an
   empty owner behind. Verify that a surviving owner accepts new work even after reported success.

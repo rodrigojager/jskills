@@ -26,6 +26,10 @@
    Compare the state each reads at execution. From each teardown, trace individual, bulk and
    reverse operations back to their initiators. Identify whose inventory authorizes teardown
    and whether a refusal survives serialization and reaches the initiating participant.
+   List the reason values, flags and defaults supplied by each caller, including host callbacks.
+   Compare each against the guards for validation, cancellation and cleanup. Look for guards
+   keyed to a single trigger when several routes cause the same loss of ownership. Separate
+   requests that can still be vetoed from notifications that destruction already happened.
    For relative restoration, locate where anchors are chosen and where deleted records are
    filtered out. Check whether that order still works after intervening edits.
    For multi-step changes, locate the first externally visible write and every later refusal,
