@@ -22,6 +22,10 @@
    Follow membership changes past dispatch through every wait and final notification. Pair
    temporary exclusions with their release paths. Trace nested timeouts from the public caller
    through progress resets and retries to the last handler that can still deliver an answer.
+   Work backwards from each write to direct callers and callbacks registered for later failure.
+   Compare the state each reads at execution. From each teardown, trace individual, bulk and
+   reverse operations back to their initiators. Identify whose inventory authorizes teardown
+   and whether a refusal survives serialization and reaches the initiating participant.
    For relative restoration, locate where anchors are chosen and where deleted records are
    filtered out. Check whether that order still works after intervening edits.
    For multi-step changes, locate the first externally visible write and every later refusal,

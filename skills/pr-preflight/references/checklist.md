@@ -115,6 +115,10 @@ The final section shows possible translations. Its examples are optional.
   effect to its initiating operation at the destination. A correct total can hide a duplicate and a loss.
   Reject the preferred route before admission and after it starts. Identify what evidence retires
   the fallback. Preserve eligibility checks and avoid replaying an effect with an unknown outcome.
+  Compare immediate fallback with fallback invoked by a delayed refusal. Start with a valid
+  request, then restrict or replace its destination before the refusal arrives. Follow both
+  paths to the actual write. Check the current destination, including any default, the caller's
+  result and a retry after restrictions lift. Allow reuse that makes no restricted change.
   Compare one operation reached twice with two distinct operations that must both succeed.
 
 ## 4. Completion, failure and recovery
@@ -222,6 +226,13 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   implicit placement and stale targets. Check both owners and the user's result after success,
   refusal and interruption. If new work is blocked, retry after each exit and verify unrelated
   items remain usable. Respect deliberate snapshot semantics.
+  Repeat from a different participant and from the enclosing collection's return or close action.
+  Add an item known only to the source after separation. Try a stale or empty inventory at the
+  coordinator. Before discarding the source, verify that each promised item arrives or the
+  source stays usable and the initiator learns why. Distinguish explicit discard from return.
+  Delay a new arrival through the final handoff and exercise cancellation, retry and teardown.
+  Mix populated and empty subcollections. A transfer that enumerates only items can leave an
+  empty owner behind. Verify that a surviving owner accepts new work even after reported success.
 - **Event ownership.** For nested or delegated handling, vary who consumes, cancels or forwards the
   event and when each participant runs. Verify the intended handler still gets its chance before a
   fallback takes over. Compare an action consumed internally with one that reaches a limit and
