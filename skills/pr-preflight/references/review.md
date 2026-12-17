@@ -19,6 +19,9 @@
    lookups with their missing-key branches and empty-output writers with early returns on read.
    Trace validation and allocation in wrappers before a reuse lookup. Pair single-item guards
    with bulk entry points and compare the source collections used for display and execution.
+   Follow membership changes past dispatch through every wait and final notification. Pair
+   temporary exclusions with their release paths. Trace nested timeouts from the public caller
+   through progress resets and retries to the last handler that can still deliver an answer.
    For relative restoration, locate where anchors are chosen and where deleted records are
    filtered out. Check whether that order still works after intervening edits.
    For multi-step changes, locate the first externally visible write and every later refusal,

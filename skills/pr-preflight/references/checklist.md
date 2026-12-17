@@ -31,6 +31,8 @@ The final section shows possible translations. Its examples are optional.
   Distinguish an omitted destination from an explicit one that disappears before use. Keep a valid
   anchor elsewhere. Compare a populated container, empty placeholders and no container against
   an established sibling operation. Verify both the reply and where the item actually ended up.
+  If a direct helper call disagrees with the public path, trace which callers actually bypass
+  normalization. Separate a reachable inconsistency from a helper used outside its contract.
   For operations that can reuse a result, distinguish requirements for access from requirements
   for creation. Delay publication to the caller, remove the requested destination and repeat the
   logical request with a fresh attempt ID. Compare an accessible match, an out-of-scope match
@@ -123,6 +125,11 @@ The final section shows possible translations. Its examples are optional.
   Accept the command but stall the independent stream that makes the result visible. Inspect the
   caller's actual status and retry behavior before and after late delivery. Compare with outright
   refusal and immediate visibility. A timeout alone cannot prove absence or justify replay.
+  Compare the deadlines of every enclosing caller with the work inside them. Include setup,
+  retries, resynchronization and reply delivery. Distinguish time since last progress from total
+  elapsed time. Start the outer clock first. Stall once, resume near the limit, then stall again.
+  Inspect which answer the outermost caller receives and what a late answer can still change.
+  If completion is intentionally unbounded, check how the caller learns the outcome is unknown.
 - **Partial completion.** Fail a later step after earlier effects commit. Exhaust retries, delay a retry
   across target replacement and fail the recovery path itself. Inspect intermediate visibility, final
   state and any compensation from both an existing consumer and a fresh one.
@@ -209,6 +216,12 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Change membership after the action is offered but before invocation. Verify what is offered,
   dispatched and actually affected. If partial success is supported, check how the caller learns
   which items are excluded. An atomic operation over a subset can still break a whole-set promise.
+  Establish whether membership is fixed at selection or follows the collection until commit.
+  After dispatch, pause destination setup and source release separately. Try creating an item
+  visible only to the initiator and moving an existing one from another collection. Include
+  implicit placement and stale targets. Check both owners and the user's result after success,
+  refusal and interruption. If new work is blocked, retry after each exit and verify unrelated
+  items remain usable. Respect deliberate snapshot semantics.
 - **Event ownership.** For nested or delegated handling, vary who consumes, cancels or forwards the
   event and when each participant runs. Verify the intended handler still gets its chance before a
   fallback takes over. Compare an action consumed internally with one that reaches a limit and
@@ -261,6 +274,9 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   original anchor left. Check recovered relationships and order alongside the newer edits after
   another save and reload. Verify the fallback when exact placement is no longer meaningful.
   Restoring the item alone can mask a lost relationship or a resurrected deletion.
+  Compare the public recovery promise with each property that survives. State separately which
+  identities, metadata and relationships can be restored when every reference has been replaced.
+  Check a documented fallback against the recovered result and the user's intervening edits.
   Repeat with an inactive parent containing only the new kind. Let the old writer omit empty
   collections and the parent itself. Contrast a still-existing parent with a deleted one and a
   namesake in another scope. Identify the independent evidence of existence used for recovery.
