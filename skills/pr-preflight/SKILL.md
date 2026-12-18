@@ -44,6 +44,8 @@ hosted reviewer, spend its quota or resume automatic reviews when authorized.
    without initial findings. Change a premise, exercise adjacent and negative controls and look for
    failures introduced or masked by repairs. Replay the distinguishing cases at the last consumer.
    Combine the changed conditions in one run when separate checks could hide an interaction.
+   For example, let an effect finish, lose the reply, replace its owner and try cleanup before
+   recovery. Check the result from both owners. Use only transitions the contract permits.
    Compare with the previous implementation where possible. Review again even if pass one was clean. Prove any
    second-pass fix with step 4 and recheck its consumers. Report remaining gaps instead of silently
    starting another cycle. Respect requested pass counts and project limits on repeated checks.
@@ -102,6 +104,10 @@ Before publishing a fix, revisit the guarantee it changes. Find other paths that
 assumption. Vary the order, owner or boundary that exposed the defect, then check an adjacent case
 the fix must leave alone. Include each independently usable stage of a series. Record which cases
 were exercised together and which still depend on another environment.
+For a repeated finding, identify why earlier evidence missed it. Vary the assumption behind the fix
+across callers, lifetimes and failure paths. Show the original failure, the closest case that must
+still succeed and a case that would expose an overcorrection. Recheck the actual destination after
+a move, merge or split, including copies that now use a shared implementation.
 Run the applicable final checks from step 2. Record any unavailable comparison or environment.
 
 ## 5. Prepare the pull request
@@ -119,6 +125,9 @@ material out of public text.
   including outdated locations. A skipped or pending review gives no verdict.
   Split comments containing several claims. Reconcile distinct findings with the summary even if
   a finding lacks a thread. Track automated artifact warnings separately from review findings.
+  Compare files actually reviewed with the intended diff. Record exclusions, size limits, skipped
+  increments and inconclusive checks. A passing automation job may still contain findings.
+  Distinguish review completion, approval, thread resolution and code verification for each head.
 - Trace each finding to the current implementation. Keep links to duplicates. Verify the reported failure
   and suggested remedy independently. For each item, give evidence of the fix, why it does not apply,
   or what remains unverified. Include the relevant commit when available.

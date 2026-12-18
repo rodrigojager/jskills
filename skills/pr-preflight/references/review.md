@@ -34,6 +34,12 @@
    filtered out. Check whether that order still works after intervening edits.
    For multi-step changes, locate the first externally visible write and every later refusal,
    including translation failures in alternate adapters. Inspect what each return leaves behind.
+   For deferred work, search both sides of the boundary. Pair each enqueue or registration with
+   its final invocation, reply handler and disposal. Trace hidden waits inside wrappers and the
+   paths that skip them. Pair advertised capabilities with the checks that admit actual work.
+   For durable effects, locate every writer and every way evidence disappears, including migration,
+   eviction, background cleanup, conditional replacement and parent removal. Search for separate
+   counters, indexes and aliases that survive a failed update. Map each release to its authority.
 3. Intersect each match with the relevant hunks. Convert zero-based, end-exclusive coordinates
    before comparing with one-based diff lines. On a deletion, inspect the old text and the new
    enclosing decision. Use out-of-range hits for context only. Verify the actual caller, failure
@@ -54,6 +60,11 @@
   feedback in follow-up, separate from new inline findings. State scope questions independently.
 - In a normal review, report what each pass found, corrected, ruled out or could not verify. If
   nothing actionable remains, say so and identify material gaps. A skipped remote check is unknown.
+
+For recurring findings, keep a compact record per distinct failure. Include the reviewed revision,
+affected path, earliest failing transition, evidence for and against it, current disposition and
+remaining gap. Retain links to previous locations. A stale line anchor can still describe a live
+failure. A repeated comment can also describe an earlier revision. Use the current behavior to decide.
 
 ## Optional implementation handoff
 
