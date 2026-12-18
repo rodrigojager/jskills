@@ -245,3 +245,105 @@ print(json.dumps({'type':'text','sessionID':'ses_synthetic','part':{'sessionID':
     assert_eq!(recorded["values"]["effort"], "priority");
     assert_eq!(recorded["observer"]["variant"], "priority");
 }
+
+// A Claude Code protocol substitute: the observer asks for more time on its only call.
+const CLAUDE_OBSERVER: &str = r#"import sys,json
+args=sys.argv[1:];sys.stdin.read()
+schema=json.loads(args[args.index('--json-schema')+1]);p=schema['properties']
+result={k:p[k]['const'] for k in ['run','task','attempt','review','generation']}
+result.update(decision='continue',rationale='Current capture and diff inspected',evidence=['commands','diff'],delay_cause='Finite extension would permit the check to complete',next_review_after_seconds=1)
+session=args[args.index('--session-id')+1]
+print(json.dumps({'type':'system','subtype':'init','session_id':session,'permissionMode':'dontAsk'}),flush=True)
+print(json.dumps({'type':'result','subtype':'success','session_id':session,'is_error':False,'structured_output':result}),flush=True)
+"#;
+
+/// The shape to-jtasks wrote for a real run: Claude workers and a Claude
+/// observer alias, whose model and effort no catalog confirms, with the
+/// exception on the task only.
+fn claude_observer_plan(f: &Fixture, observer_exception: bool) -> PathBuf {
+    let launcher = f.root.join("claude-observer.py");
+    fs::write(&launcher, CLAUDE_OBSERVER).unwrap();
+    set_alias(
+        f,
+        "observer",
+        json!({"executor":"claude","model":"claude-opus-5-5","effort":"medium","executable":"python","launcher_args":[launcher]}),
+    );
+    let exception = json!({"actor":"test","reason":"Claude Code has no metadata-only model list"});
+    let tasks: Vec<Value> = ["A", "B"]
+        .iter()
+        .map(|id| {
+            let mut t = task(id, &[], "silent", "");
+            t["executor"]["delay_ms"] = json!(30000);
+            t["unknown_capabilities"] = exception.clone();
+            t["estimate_seconds"] = json!(1);
+            t["reviews"] = json!({"max_calls":1,"deadline_seconds":30,"observer":{"kind":"profile","alias":"observer"}});
+            if observer_exception {
+                t["reviews"]["observer_unknown_capabilities"] = exception.clone();
+            }
+            t
+        })
+        .collect();
+    // A task without an estimate is never reviewed, so its observer is not checked.
+    let mut c = task("C", &[], "completed", "Unreviewed work finishes");
+    c["reviews"] = json!({"observer":{"kind":"profile","alias":"observer"}});
+    let mut all = tasks;
+    all.push(c);
+    f.plan(json!(all))
+}
+
+#[test]
+fn observer_with_unknown_capabilities_needs_its_own_exception_at_validate_and_import() {
+    let f = Fixture::new();
+    let plan = claude_observer_plan(&f, false);
+    for command in [
+        vec!["validate", plan.to_str().unwrap()],
+        vec!["import", plan.to_str().unwrap(), "--run", "demo"],
+    ] {
+        let out = call(&f, &command);
+        assert!(!out.status.success(), "{} accepted the intent", command[0]);
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            error.contains("task(s) A, B has unknown capabilities")
+                && error.contains("reviews.observer_unknown_capabilities"),
+            "{}: {error}",
+            command[0]
+        );
+    }
+    assert!(
+        !call(&f, &["status", "--run", "demo"]).status.success(),
+        "a refused import must not create the run"
+    );
+
+    let plan = claude_observer_plan(&f, true);
+    let valid = success(&f, &["validate", plan.to_str().unwrap()]);
+    assert_eq!(valid["valid"], true);
+    success(&f, &["import", plan.to_str().unwrap(), "--run", "demo"]);
+}
+
+#[test]
+fn observer_with_its_own_exception_is_selected_when_the_review_is_due() {
+    let f = Fixture::new();
+    let plan = claude_observer_plan(&f, true);
+    success(&f, &["import", plan.to_str().unwrap(), "--run", "demo"]);
+    let mut child = start(&f);
+    // The only allowed call asks for more time, which pauses each reviewed task.
+    assert_eq!(finish(&mut child).code(), Some(3));
+    let status = f.snapshot();
+    for index in 0..2 {
+        let review = &status["tasks"][index]["attempts"][0]["review"];
+        assert_eq!(review["actual_calls"], 1, "{review}");
+        assert_eq!(
+            review["reason"], "last allowed observer call requested more time",
+            "{review}"
+        );
+    }
+    assert_eq!(status["tasks"][2]["state"], "completed");
+    let reviews = journal(&f, "execution_review");
+    assert_eq!(reviews.len(), 2);
+    for review in &reviews {
+        let observer = &review["observer"];
+        assert_eq!(observer["form"], "alias");
+        assert_eq!(observer["observer"]["kind"], "claude");
+        assert_eq!(observer["values"]["model"], "claude-opus-5-5");
+    }
+}

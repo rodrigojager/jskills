@@ -203,6 +203,7 @@ impl Store {
         validation::identifier(run)?;
         validation::validate(plan)?;
         crate::domain::reviews::check_observer_aliases(workspace, plan)?;
+        crate::controller::reviews::check_observers(workspace, plan)?;
         if let Some(path) = plan.progress.as_ref().and_then(|p| p.path.as_ref()) {
             crate::domain::progress::declared_path(&workspace.checkout, path)?;
         }

@@ -49,7 +49,7 @@ A task starts with a fresh context and pays, in tokens and context window, for e
 
 Pointing to a whole file is fine when the task needs all of it (an ADR, a schema, a fixture). Read files are derived like the intent: never edit them, change the plan or the spec and compose again.
 
-Executors are aliases by default: the helper writes `<name>.profiles.json` beside the intent and, with `--jtasks`, imports it into the project scope before validating (otherwise it prints the `jtasks profiles import` command). Name each alias after what its tasks do, and when tasks have estimates always give the plan an `observer` alias for the execution observer (`reviews.observer`). Set `"aliases": false` in the spec only when the user wants direct executors.
+Executors are aliases by default: the helper writes `<name>.profiles.json` beside the intent and, with `--jtasks`, imports it into the project scope before validating (otherwise it prints the `jtasks profiles import` command). Name each alias after what its tasks do, and when tasks have estimates always give the plan an `observer` alias for the execution observer (`reviews.observer`). The observer is checked with its own capability exception, `reviews.observer_unknown_capabilities`, never the task's; the helper copies the task's exception into it unless the spec gives the observer one. Set `"aliases": false` in the spec only when the user wants direct executors.
 
 The helper needs Python 3.10+ and nothing else; the Rust CLI does not need it. It never imports or runs. The spec format is in the last section of the reference, and [assets/compose.spec.json](assets/compose.spec.json) is a small complete example. Do not write a one-off generator script, and do not hand-write the JSON unless Python is unavailable.
 

@@ -542,7 +542,12 @@ def compose(spec, spec_path, output):
             task["admission"] = {**admission, "resources": scope.lines(admission.get("resources", []), where)}
         reviews = item.get("reviews")
         if isinstance(reviews, dict) and isinstance(reviews.get("observer"), str):
-            item["reviews"] = {**reviews, "observer": named(reviews["observer"], f"{where} reviews.observer")}
+            item["reviews"] = reviews = {**reviews, "observer": named(reviews["observer"], f"{where} reviews.observer")}
+        # The observer is validated with its own exception, never the task's: without one, a review of an observer
+        # whose capabilities no catalog confirms is refused when it is due. It gets the task's unless the spec gives one.
+        if isinstance(reviews, dict) and reviews.get("observer") and exception \
+                and "observer_unknown_capabilities" not in reviews:
+            item["reviews"] = {**reviews, "observer_unknown_capabilities": exception}
         task.update(item)
         tasks.append(task)
     ids = [t["id"] for t in tasks]

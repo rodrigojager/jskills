@@ -42,33 +42,15 @@ pub struct Selection {
     pub record: Value,
 }
 
-/// Resolve the policy's observer now. An alias uses the run's profile defaults
-/// and refuses an executor the observer does not support.
+/// Resolve and validate the policy's observer now, as a due review launches it.
+/// An alias uses the run's profile defaults and refuses an executor the
+/// observer does not support.
 pub fn resolve_observer(
     workspace: &Workspace,
     conn: &Connection,
     run: &str,
     policy: &Policy,
 ) -> Result<Selection> {
-    let observer = policy
-        .observer
-        .as_ref()
-        .context("execution observer is unconfigured")?;
-    let Observer::Profile { alias, overrides } = observer else {
-        let native = serde_json::to_value(observer)?;
-        let mut values = native.clone();
-        let mut origins = native
-            .as_object()
-            .context("observer selection must be an object")?
-            .keys()
-            .map(|key| (key.clone(), "observer".into()))
-            .collect();
-        crate::domain::profiles::view_selection(&mut values, &mut origins, &native);
-        return Ok(Selection {
-            observer: observer.clone(),
-            record: json!({"form":"direct","alias":null,"observer":native,"values":values,"origins":origins}),
-        });
-    };
     let plan: Option<String> = conn
         .query_row("SELECT plan FROM runs WHERE id=?1", [run], |r| r.get(0))
         .optional()?;
@@ -79,13 +61,100 @@ pub fn resolve_observer(
         Some(defaults) => serde_json::from_value(defaults)?,
         None => crate::domain::profiles::ProfileConfig::default(),
     };
-    let (value, effective) =
-        crate::domain::profiles::resolve_observer(workspace, alias, overrides, &defaults)?;
-    let resolved: Observer = serde_json::from_value(value)?;
-    Ok(Selection {
-        record: json!({"form":"alias","alias":alias,"observer":resolved,"values":effective.values,"origins":effective.origins}),
-        observer: resolved,
-    })
+    select_observer(workspace, policy, &defaults)
+}
+
+/// The selection a review makes from given run defaults: resolution, then the
+/// capability validation with the observer's own exception. Review time and
+/// intent validation share it, so they cannot disagree.
+pub fn select_observer(
+    workspace: &Workspace,
+    policy: &Policy,
+    defaults: &crate::domain::profiles::ProfileConfig,
+) -> Result<Selection> {
+    let observer = policy
+        .observer
+        .as_ref()
+        .context("execution observer is unconfigured")?;
+    let selection = if let Observer::Profile { alias, overrides } = observer {
+        let (value, effective) =
+            crate::domain::profiles::resolve_observer(workspace, alias, overrides, defaults)?;
+        let resolved: Observer = serde_json::from_value(value)?;
+        Selection {
+            record: json!({"form":"alias","alias":alias,"observer":resolved,"values":effective.values,"origins":effective.origins}),
+            observer: resolved,
+        }
+    } else {
+        let native = serde_json::to_value(observer)?;
+        let mut values = native.clone();
+        let mut origins = native
+            .as_object()
+            .context("observer selection must be an object")?
+            .keys()
+            .map(|key| (key.clone(), "observer".into()))
+            .collect();
+        crate::domain::profiles::view_selection(&mut values, &mut origins, &native);
+        Selection {
+            observer: observer.clone(),
+            record: json!({"form":"direct","alias":null,"observer":native,"values":values,"origins":origins}),
+        }
+    };
+    validate_resolved(workspace, policy, &selection.observer)?;
+    Ok(selection)
+}
+
+/// Refuse, before import, an intent whose execution observer a due review
+/// would reject. Only tasks with an observer and an estimate are reviewed; an
+/// alias that does not exist yet is resolved when the review is due, as at
+/// import. Unknown capabilities without the observer's own exception are
+/// gathered into one error that names every task and the field to add.
+pub fn check_observers(workspace: &Workspace, plan: &crate::domain::types::Plan) -> Result<()> {
+    let mut aliases = None;
+    let mut unknown: Vec<&str> = Vec::new();
+    let mut fields: Vec<String> = Vec::new();
+    for task in &plan.tasks {
+        let Some(observer) = &task.reviews.observer else {
+            continue;
+        };
+        if task.estimate_seconds.is_none() {
+            continue;
+        }
+        if let Observer::Profile { alias, .. } = observer {
+            let aliases = match &aliases {
+                Some(aliases) => aliases,
+                None => aliases.insert(crate::domain::profiles::aliases(workspace)?),
+            };
+            if !aliases.contains_key(alias) {
+                continue;
+            }
+        }
+        let Err(error) = select_observer(workspace, &task.reviews, &plan.profile_defaults) else {
+            continue;
+        };
+        match error.downcast_ref::<crate::executors::catalog::UnknownCapabilities>() {
+            Some(missing) => {
+                unknown.push(&task.id);
+                for field in &missing.fields {
+                    if !fields.contains(field) {
+                        fields.push(field.clone());
+                    }
+                }
+            }
+            None => {
+                return Err(error.context(format!(
+                    "task {}: its execution observer would be rejected when its review is due",
+                    task.id
+                )));
+            }
+        }
+    }
+    ensure!(
+        unknown.is_empty(),
+        "the execution observer of task(s) {} has unknown capabilities ({}) and no exception of its own, so its review would be refused when due; a task's unknown_capabilities does not cover its observer. Add reviews.observer_unknown_capabilities to each of these tasks: \"reviews\": {{\"observer_unknown_capabilities\": {{\"actor\": \"<who chose the observer>\", \"reason\": \"<why it is accepted>\"}}, ...}}",
+        unknown.join(", "),
+        fields.join(", ")
+    );
+    Ok(())
 }
 
 fn review_work(run: &str, task: &str, attempt: &str, generation: u32, due_ms: u64) -> Work {
@@ -376,10 +445,7 @@ impl Service {
                 continue;
             }
             // An alias is resolved here, when the review is due, never at import.
-            let selection = resolve_observer(workspace, &store.conn, run, &policy).and_then(|s| {
-                validate_resolved(workspace, &policy, &s.observer)?;
-                Ok(s)
-            });
+            let selection = resolve_observer(workspace, &store.conn, run, &policy);
             let selection = match selection {
                 Ok(selection) => selection,
                 Err(error) => {

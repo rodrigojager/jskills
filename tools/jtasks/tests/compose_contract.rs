@@ -286,6 +286,51 @@ fn executors_become_aliases_imported_before_validation() {
 }
 
 #[test]
+fn observer_gets_the_task_exception_unless_the_spec_gives_its_own() {
+    let c = Composition::new();
+    alias_spec(&c);
+    // As to-jtasks wrote it for a real run: one exception for the tasks, none for their observer.
+    c.edit_spec(|s| {
+        s["groups"]["slice"]["reviews"]
+            .as_object_mut()
+            .unwrap()
+            .remove("observer_unknown_capabilities");
+    });
+    let output = c.compose(&[]);
+    assert!(output.status.success(), "{}", text(&output));
+    let intent: Value = serde_json::from_slice(&fs::read(&c.output).unwrap()).unwrap();
+    let exception = serde_json::json!({"actor": "test", "reason": "no account in tests"});
+    for task in &intent["tasks"].as_array().unwrap()[..2] {
+        assert_eq!(task["reviews"]["observer_unknown_capabilities"], exception, "{task}");
+    }
+    // Public validation, which resolves the observer alias, accepts it. The aliases go to this fixture's own data
+    // folder: compose --jtasks would import them into the scope every fixture of this container shares.
+    let jtasks = |args: &[&str]| {
+        let output = c
+            .fixture
+            .command()
+            .env("JTASKS_CONFIG_HOME", c.fixture.root.join("user-config"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {}", text(&output));
+        text(&output)
+    };
+    let profiles = c.output.with_file_name("example.profiles.json");
+    jtasks(&["profiles", "import", profiles.to_str().unwrap()]);
+    assert!(jtasks(&["validate", c.output.to_str().unwrap()]).contains("\"valid\":true"));
+
+    // The observer's own exception is kept.
+    let own = serde_json::json!({"actor": "observer owner", "reason": "chose the observer separately"});
+    c.edit_spec(|s| s["groups"]["slice"]["reviews"]["observer_unknown_capabilities"] = own.clone());
+    let output = c.compose(&[]);
+    assert!(output.status.success(), "{}", text(&output));
+    let intent: Value = serde_json::from_slice(&fs::read(&c.output).unwrap()).unwrap();
+    assert_eq!(intent["tasks"][0]["reviews"]["observer_unknown_capabilities"], own);
+    assert_eq!(intent["tasks"][0]["unknown_capabilities"], exception);
+}
+
+#[test]
 fn aliases_false_keeps_direct_executors() {
     let c = Composition::new();
     alias_spec(&c);

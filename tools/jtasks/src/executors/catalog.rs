@@ -970,6 +970,23 @@ pub fn refresh(
     Ok(snapshot)
 }
 
+/// Selector fields no catalog confirms, refused while no exception is recorded.
+/// Typed so that callers can say which exception field to add.
+#[derive(Debug)]
+pub struct UnknownCapabilities {
+    pub fields: Vec<String>,
+}
+impl std::fmt::Display for UnknownCapabilities {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "unknown capabilities require recorded unknown_capabilities actor/reason (fields: {})",
+            self.fields.join(", ")
+        )
+    }
+}
+impl std::error::Error for UnknownCapabilities {}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Validation {
     pub state: String,
@@ -1136,11 +1153,9 @@ pub fn validate_values(
             unknown.push(field.into());
         }
     }
-    ensure!(
-        unknown.is_empty() || exception.is_some(),
-        "unknown capabilities require recorded unknown_capabilities actor/reason (fields: {})",
-        unknown.join(", ")
-    );
+    if !unknown.is_empty() && exception.is_none() {
+        return Err(UnknownCapabilities { fields: unknown }.into());
+    }
     Ok(Validation {
         state: if unknown.is_empty() {
             "known"
