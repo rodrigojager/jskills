@@ -2,6 +2,24 @@
 
 One entry per approved delivery: what changed and why.
 
+## 2.4.1
+
+- `jtasks validate` and `jtasks import` refuse an intent whose execution
+  observer would be rejected when its review is due. Before, a task carried
+  an `unknown_capabilities` exception for its own executor, but the observer
+  is checked only with `reviews.observer_unknown_capabilities`; with a Claude
+  observer (Claude Code has no metadata-only model list) that field was
+  missing, the intent was accepted, and each review was refused with
+  "observer selection rejected: unknown capabilities require recorded
+  unknown_capabilities", stopping the task for intervention. Validation now
+  resolves the observer of every task with an observer and an estimate
+  through the same selection the controller makes at review time, and names
+  the tasks and the field to add. An observer alias that does not exist yet
+  is still resolved when the review is due.
+- The to-jtasks compose helper gives each task's observer the task's
+  exception as `reviews.observer_unknown_capabilities`, unless the spec gives
+  the observer one. Its SKILL.md and authoring reference say so.
+
 ## 2.4.0
 
 - The controller repairs a required check that failed because of the work by
