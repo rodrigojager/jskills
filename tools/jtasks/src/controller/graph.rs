@@ -178,6 +178,7 @@ pub fn propose(
     let new = &request.plan;
     crate::domain::validation::validate(new)?;
     crate::domain::reviews::check_observer_aliases(workspace, new)?;
+    super::reviews::check_observers(workspace, new)?;
     // Run defaults, original shared context and completion policy are not a
     // pending-task rewrite. In particular context.requirements stays immutable.
     let mut old_globals = serde_json::to_value(&old)?;

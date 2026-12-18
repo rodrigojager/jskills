@@ -701,3 +701,52 @@ fn revise_reaches_a_live_controller_and_refuses_bad_changes_without_mutation() {
     let _ = running.child.wait().unwrap();
     assert_eq!(stored_plan(&f)["tasks"][1]["depends_on"], json!(["N"]));
 }
+
+#[test]
+fn graph_change_refuses_a_reviewed_task_whose_observer_has_unknown_capabilities_and_no_exception() {
+    let f = Fixture::new();
+    let p = plan(json!([mapped("A", "completed")]));
+    import(&f, &p);
+    // A Claude observer: no catalog confirms its model or effort, so only its own exception admits it.
+    let reviewed = |id: &str, exception: bool| {
+        let mut t = mapped(id, "completed");
+        t["estimate_seconds"] = json!(900);
+        t["reviews"] = json!({"observer":{"agent":"claude","model":"claude-opus-5-5","effort":"medium"}});
+        if exception {
+            t["reviews"]["observer_unknown_capabilities"] =
+                json!({"actor":"test","reason":"Claude Code has no metadata-only model list"});
+        }
+        t
+    };
+    let adding = |id: &str, exception: bool| {
+        let mut q = proposal(id, 0, p.clone(), json!({}));
+        q["plan"]["requirements"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"NEW","text":"Explicit additional scope"}));
+        let mut b = reviewed("B", exception);
+        b["requirements"] = json!(["NEW"]);
+        q["plan"]["tasks"].as_array_mut().unwrap().push(b);
+        q["scope_additions"] = json!({"NEW":"User-visible newly requested requirement"});
+        q
+    };
+    let mut editing = proposal("edit-reviewed", 0, p.clone(), json!({}));
+    editing["plan"]["tasks"][0] = reviewed("A", false);
+    for (q, task) in [(adding("add-reviewed", false), "B"), (editing, "A")] {
+        let before = persisted(&f);
+        let output = submit(&f, &q);
+        assert!(!output.status.success(), "task {task}: graph change accepted");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains(&format!("task(s) {task} has unknown capabilities"))
+                && error.contains("reviews.observer_unknown_capabilities"),
+            "{error}"
+        );
+        assert_eq!(persisted(&f), before, "rejected proposal mutated runtime");
+    }
+    accepted(&f, &adding("add-reviewed-with-exception", true));
+    assert_eq!(
+        stored_plan(&f)["tasks"][1]["reviews"]["observer_unknown_capabilities"]["actor"],
+        "test"
+    );
+}

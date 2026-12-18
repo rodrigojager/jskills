@@ -4,7 +4,8 @@ One entry per approved delivery: what changed and why.
 
 ## 2.4.1
 
-- `jtasks validate` and `jtasks import` refuse an intent whose execution
+- `jtasks validate`, `jtasks import` and graph changes (`graph propose`,
+  `revise`) refuse an intent whose execution
   observer would be rejected when its review is due. Before, a task carried
   an `unknown_capabilities` exception for its own executor, but the observer
   is checked only with `reviews.observer_unknown_capabilities`; with a Claude
@@ -15,7 +16,9 @@ One entry per approved delivery: what changed and why.
   resolves the observer of every task with an observer and an estimate
   through the same selection the controller makes at review time, and names
   the tasks and the field to add. An observer alias that does not exist yet
-  is still resolved when the review is due.
+  is still resolved when the review is due. A graph change validates the
+  whole new plan, so in a run imported before 2.4.1 any graph change is
+  refused until its reviewed tasks carry the field, as the error says.
 - The to-jtasks compose helper gives each task's observer the task's
   exception as `reviews.observer_unknown_capabilities`, unless the spec gives
   the observer one. Its SKILL.md and authoring reference say so.
