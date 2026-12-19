@@ -399,7 +399,7 @@ dependencies = [
 
 [[package]]
 name = "jtasks"
-version = "2.4.1"
+version = "2.4.2"
 dependencies = [
  "anyhow",
  "chrono",

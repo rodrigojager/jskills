@@ -2,6 +2,18 @@
 
 One entry per approved delivery: what changed and why.
 
+## 2.4.2
+
+- `jtasks run` in a terminal ends with one line: the run's final state and
+  its task counts, followed as before by the reason when nothing more can
+  start. Before, it printed the whole status document (260 KB for a 45-task
+  run), which buried that reason and made a continued run look broken. When
+  the output is redirected, or with `--json`, it still prints the status
+  JSON.
+- The Orca panel says "Opening the terminal that continues this run…" as soon
+  as the continue button is pressed. Checking the run and opening the
+  terminal take several seconds, and the panel showed nothing meanwhile.
+
 ## 2.4.1
 
 - `jtasks validate`, `jtasks import` and graph changes (`graph propose`,
