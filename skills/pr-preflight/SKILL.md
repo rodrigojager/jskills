@@ -39,10 +39,18 @@ hosted reviewer, spend its quota or resume automatic reviews when authorized.
    that distinguishes the new behavior from the closest plausible mistake. Pair it with a control
    that must keep working. For shared decisions, identify which consumers require different
    outcomes for the same input. Apply step 4 only for authorized repairs.
+   Before the first push, include unchanged code that can invalidate a new promise. For each
+   deferred effect, identify where input is claimed, last checked, actually consumed, committed
+   and acknowledged. Mark which stages can be observed separately and who can still cancel.
+   Follow at least one real caller through each materially different implementation.
 2. **Challenge the result.** Refresh the comparison, including the fixes. Repeat steps 2 and 3,
    starting at observable results and tracing backwards. Revisit the whole change, especially paths
    without initial findings. Change a premise, exercise adjacent and negative controls and look for
    failures introduced or masked by repairs. Replay the distinguishing cases at the last consumer.
+   For each affected boundary, make the same failure visible on opposite sides of it. Check
+   what survives, what the caller learns and what the next attempt does. For a new restriction,
+   demonstrate that an intended use still works with the restriction in force. Reconcile the
+   final behavior with the issue, PR description, examples and recovery instructions.
    Combine the changed conditions in one run when separate checks could hide an interaction.
    For example, let an effect finish, lose the reply, replace its owner and try cleanup before
    recovery. Check the result from both owners. Use only transitions the contract permits.
@@ -131,6 +139,10 @@ material out of public text.
 - Trace each finding to the current implementation. Keep links to duplicates. Verify the reported failure
   and suggested remedy independently. For each item, give evidence of the fix, why it does not apply,
   or what remains unverified. Include the relevant commit when available.
+  Match findings across rounds and stacked PRs by trigger, failed guarantee and first wrong
+  transition. Count a shared cause once and track each affected revision separately. Distinguish
+  a new report of a pre-existing defect from a regression, an incomplete fix and a new scenario.
+  Recheck a previously resolved issue only when evidence or a relevant change warrants it.
 - Repeat steps 2 through 5 for changes. Propagate fixes through dependent branches, including moved code.
   Verify the resulting heads, comparison links and PR claims. Track code status and thread status separately.
 - When authorized, publish changes and answer each thread once with its evidence. Group findings that

@@ -37,12 +37,19 @@
    For deferred work, search both sides of the boundary. Pair each enqueue or registration with
    its final invocation, reply handler and disposal. Trace hidden waits inside wrappers and the
    paths that skip them. Pair advertised capabilities with the checks that admit actual work.
+   Start at every site that consumes pending input, releases a claim or records success.
+   Trace back through broad error handlers, early returns, deferred reads and cleanup. Find
+   where the same error can originate before and after the effect. Check what a flag proves
+   at the instant it changes. Trace the actual write in each adapter, including reused workers.
+   For provisional output, search for consumers that initiate work implicitly on read, decode,
+   display or restore. Include routes that never call the explicit action handler.
    For durable effects, locate every writer and every way evidence disappears, including migration,
    eviction, background cleanup, conditional replacement and parent removal. Search for separate
    counters, indexes and aliases that survive a failed update. Map each release to its authority.
 3. Intersect each match with the relevant hunks. Convert zero-based, end-exclusive coordinates
    before comparing with one-based diff lines. On a deletion, inspect the old text and the new
-   enclosing decision. Use out-of-range hits for context only. Verify the actual caller, failure
+   enclosing decision. Use out-of-range hits to test the changed contract and report inherited
+   issues separately from inline regressions. Verify the actual caller, failure
    path and observable effect before elevating a match. A pattern alone proves no defect.
 4. Never install, update, rewrite, auto-fix or launch an interactive tool for discovery. If a tool,
    language, file or query is unavailable, use focused text search and direct inspection. Record
@@ -65,6 +72,10 @@ For recurring findings, keep a compact record per distinct failure. Include the 
 affected path, earliest failing transition, evidence for and against it, current disposition and
 remaining gap. Retain links to previous locations. A stale line anchor can still describe a live
 failure. A repeated comment can also describe an earlier revision. Use the current behavior to decide.
+For a timing hypothesis, name the exact point that can yield and the competing operation that
+can run there. Verify the ordering in the deployed dependency or a controlled trace. If only a
+test double permits the ordering, label the gap. Check whether a proposed fix creates a stale
+snapshot, loses a legitimate withdrawal or terminates an unrelated consumer on a late error.
 
 ## Optional implementation handoff
 

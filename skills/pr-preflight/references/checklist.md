@@ -14,6 +14,9 @@ The final section shows possible translations. Its examples are optional.
   collisions, truncation, overflow or a changed interpretation at the last consumer.
   When a shortcut predicts how a parser will interpret input, compare both decisions on literal,
   escaped and mixed forms. Include a similar value that must remain distinguishable.
+  For instrumentation or emulated interfaces, compare with the native implementation. Include
+  nested, inert and dynamically added content, lookalikes inside literal data and encoded forms.
+  Check lookup, membership, enumeration, indexing and coercion where callers depend on them.
 - **Shared representations.** When distinct kinds share a label, handler or intermediate type,
   inspect every consumer that infers identity or capabilities from it. Exercise mixed and unsupported-only
   inputs. Check membership, ordering, selection, references, history and restoration after filtering.
@@ -50,6 +53,9 @@ The final section shows possible translations. Its examples are optional.
   Repeat with warm, cold and partially evicted state. Ask for the same continuation at a boundary.
   Compare the bytes, next position, total work and source identity. Keep metadata valid while
   removing only the payload, then reverse that fault. Check what each read actually proves.
+  Request a continuation without an initial read, after reading metadata alone and after a
+  verified read. Check authorization and version binding on a cache miss. Measure work across
+  the transfer to detect a full reread per part.
 
 ## 2. Identity, lifetime and isolation
 
@@ -111,6 +117,11 @@ The final section shows possible translations. Its examples are optional.
   Pause after the last eligibility check but before the consumer reads or serializes the data.
   Change one input. Compare the bytes actually delivered with any replay key, receipt or audit
   record. Read twice to catch a retry that silently rebuilds a different payload.
+  Compare an untouched reservation, a read followed by refusal and an actual handoff. Withdraw
+  the last item and then one of several. Distinguish deliberate removal from an unverifiable
+  required input. Verify whether to reject the whole operation or allow a reduced payload.
+  Test eager and lazy consumers. A late failure must reach the right caller without disrupting
+  later work on a shared queue.
   When merging duplicates, include two matching pairs and one unrelated transfer. Fail the second
   removal and the unrelated transfer separately. Between selection and commit, remove, replace or
   reassign the intended survivor. Check owner, identity, key and source-only state on both sides.
@@ -122,6 +133,9 @@ The final section shows possible translations. Its examples are optional.
 - **Replacement in progress.** Delay two competing replacements. Complete one while the other is
   pending, then fail the remaining one. Check which work may proceed at each point and whether the
   last valid state survives a failed transition.
+  Start replacement before selection, between admission and consumption, and after consumption.
+  Compare rollback, a successful no-op and a real replacement. Check which generation receives
+  a delayed commit after an owner switch.
 - **Competing paths.** Trigger explicit, automatic and fallback routes for one operation. Start a
   second operation before the first deferred decision arrives. Give only one an explicit result,
   swap their roles and reverse completion order. Include cancellation and equal inputs. Trace each
@@ -151,6 +165,13 @@ The final section shows possible translations. Its examples are optional.
   elapsed time. Start the outer clock first. Stall once, resume near the limit, then stall again.
   Inspect which answer the outermost caller receives and what a late answer can still change.
   If completion is intentionally unbounded, check how the caller learns the outcome is unknown.
+- **Proof of dispatch.** When retry depends on whether work started, force the same error before
+  any write and after the receiver may have accepted it. Include an already closed destination,
+  a failure inside the write and a lost reply. Observe the actual transport and receiver.
+  A queued flag, assigned ID, payload read or error type alone may prove too little. Verify a
+  proven refusal preserves owed input for retry. For ambiguous delivery, exercise the promised
+  reconciliation or deduplication path. Check replay, pending state and the next successful
+  request as well as the error returned. Repeat on alternate dispatch paths.
 - **Partial completion.** Fail a later step after earlier effects commit. Exhaust retries, delay a retry
   across target replacement and fail the recovery path itself. Inspect intermediate visibility, final
   state and any compensation from both an existing consumer and a fresh one.
@@ -158,10 +179,17 @@ The final section shows possible translations. Its examples are optional.
   independently. Keep a known outcome visible after bookkeeping failure. Distinguish deletion
   failure from a lost reply after deletion and from failure to persist the directory change.
   Verify what remains after reopening, including whether a retry would duplicate the effect.
+  Fail publication after a record becomes visible, then fail rollback too. Compare evidence in
+  the live process with what survives eviction or restart. Check an unsent action, an uncertain
+  action and a confirmed result separately. Fail only the refresh after a successful recovery
+  and verify the user can still tell what was settled.
 - **Terminal state.** For work exposed as pending, interrupt the owner or lose the final notification.
   Check the live consumer with no further events, then reopen after cache eviction or restart. Verify
   progress stops when appropriate, terminal effects occur once and missing evidence cannot turn into
   a false claim of success, failure or cancellation.
+  Stall optional preparation, then complete or cancel the underlying work. Check finalization
+  and ordinary reads can progress, capacity is released and late preparation cannot overwrite
+  the outcome. Include a dependent task that legitimately outlives its parent.
   Evict intermediate state while work is pending. Let a consumer observe a provisional answer,
   then publish the authoritative result. Verify the same consumer notices and adopts the change
   without requiring a restart or delivering the same terminal effect twice.
@@ -174,6 +202,9 @@ The final section shows possible translations. Its examples are optional.
   Start with presentation disabled, collapsed, unloaded or missing its source. Recover from
   a different entry point without first reactivating the effect. Check older records that a
   broader recovery listing may omit. Keep warnings accurate when polling fails or later succeeds.
+  If cleanup depends on a missing owner, compare true absence with an unreadable, hidden or
+  partially listed owner. Restore it between listing and cleanup. Check the enforcing side
+  revalidates ownership and recovery remains reachable after genuine deletion.
 - **Discarded results.** Trace ignored return values, empty handlers and detached asynchronous work
   to the final effect. Exercise zero affected records, an asynchronous rejection and an early exit.
   Establish who owns reporting, cleanup and retry when the initiating caller has already returned.
@@ -190,6 +221,11 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   active, after completion but before acknowledgement, and after restart. Attempt recovery from a
   different actor during execution. Count effects where they happen. Local exclusion alone cannot
   guarantee uniqueness across independent executors.
+  For single-use input, start two consumers before either receives a reply. Pause the first
+  after selection and again after its lock is released. Replace the value under the same owner.
+  Let either consumer fail first. Verify no version is consumed twice, a failed multi-item
+  claim strands no other items and an old acknowledgement cannot erase a later update.
+  Contrast with deliberately shared reads and independent work that must still proceed.
   Hold the reply after the executor releases its claim. Have a second actor acknowledge the first
   attempt and immediately retry. Verify who can release the shared claim, then disconnect the owner.
   Check that recovery neither erases a later warning nor leaves the operation permanently blocked.
@@ -231,6 +267,12 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Compare advertised operations with actual admission during initialization and after transition.
   Issue one request immediately. If deferred, test success, failure, cancellation, overload
   and teardown. Verify an intentional local action can still work when remote work is unavailable.
+  Check implicit effects before success, including requests triggered by parsing, rendering,
+  loading dependencies or restoring cached content. Observe outbound traffic and exposed data
+  with explicit actions disabled. Verify the promised provisional experience still works with
+  safe inputs. Check success enables the intended behavior and failure never does.
+  If a verified fallback is supported, change its content and policy independently. Confirm
+  which rights survive and which sensitive inputs stay unavailable.
 - **Validity at use.** Change the owner, revision or permission during the last asynchronous step,
   including work hidden inside an implementation. Verify the required authority before protected reads,
   disclosure and irreversible effects according to the contract. Compare with an unchanged valid request.
@@ -293,12 +335,17 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   siblings. Try a late cancellation and one the platform ignores. Observe actual effects using
   the native event path where synthetic input cannot supply the same authority.
   Where direction matters, derive the real limits and test both origins, including reversed ranges.
+  Vary coordinate transforms, writing direction and nested boundaries. Compare each input
+  method separately. Distinguish intent, effective movement and permission to forward. Check
+  that observing or annotating an event source cannot repeatedly trigger the observer itself.
 - **Priority and access.** Where interactions compete, exercise alternate input methods, focus changes,
   overlapping contexts and dismissal. Check the intended recipient retains priority, especially during
   approval, and normal access returns afterward.
 - **Retained state.** Where state must survive hiding, recycling or detachment, make an unsaved change,
   force the original owner out of active use and deliver a result or cancellation. Reopen after a failed
   refresh and recovery. Verify actual state, delivery count and bounded resource use.
+  Change layout, size and focus while the original item is outside the visible range. Confirm
+  which instance retains state and where measurements, dismissals and later updates land.
 
 ## 8. Compatibility and evolution
 
@@ -313,9 +360,16 @@ semantics and the identity of a logical attempt before deciding which repeats ar
   Take legacy controls from existing producers or fixtures. Keep their original minimum versions,
   including declarations tolerated before validation existed. Removing the new field from a modern
   example can hide a check that now rejects unrelated legacy fields.
+  Compare a fresh process with a retained connection that negotiated older capabilities.
+  Finish existing work during a transition and try the first new operation. Include clients
+  that cannot send a newly introduced acknowledgement.
 - **Legacy identity.** Try the same older request against original data and a replacement with stricter
   identity or authorization requirements. Check which operations remain safe. Incompatible callers
   should receive a usable recovery path without gaining broader access.
+  With healthy storage and permissions, compare individual actions on old and new records.
+  Try the older handler against the same record when it can bypass newer safeguards. If recovery
+  requires reissuing the record, test a producer unable to do so. Disclose permanent limitations
+  and distinguish restoring visibility from restoring the original action.
 - **Rollback.** In isolation, have the previous implementation consume newly persisted data, including
   incomplete, cancelled and replaced state. Follow ignored fields through replay, rewriting and the
   final decision. Verify that an older consumer cannot perform an action the new contract forbids.
@@ -388,6 +442,8 @@ These examples demonstrate how to select a probe. Substitute the mechanisms pres
 | A pending action blocks only conflicting work | Try a second submission while the first is saving | Cancel one consumer of a shared stream |
 | Pending effects stay recoverable | Lose a payment reply in a Go service, then run account cleanup | Interrupt a Python export after publication and rotate its job history |
 | Approval belongs to the original operation | Replace a Java worker while an approval waits | Change a Rust client's active profile while a response is in transit |
+| A retry preserves unsent work without repeating an effect | Close a Python print connection before writing and after the spooler accepts a job | Disconnect a Go uploader before sending and after storage |
+| Provisional output stays useful within its permissions | Inspect network activity in a document preview before trust is granted | Inspect a package manifest without running installation hooks |
 
 A pure transformation with no shared state or side effects can need boundary and representation checks
 without any retry or authorization scenario. A system that explicitly permits repeated delivery may
