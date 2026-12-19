@@ -642,16 +642,21 @@ pub fn run_with_panel(
             let _ = display.update(&value, Some(&dashboard_url), true);
         }
     }
-    println!(
-        "{}",
-        serde_json::to_string(&crate::read::projections::read(
-            workspace,
-            &crate::read::projections::Request::new(
-                crate::read::projections::View::Status,
-                Some(run)
-            )
-        )?)?
-    );
+    if show_panel && io::stdout().is_terminal() {
+        // A person reads this terminal: the full status document would bury the reason below.
+        println!("{}", finish_summary(&store.conn, run, state)?);
+    } else {
+        println!(
+            "{}",
+            serde_json::to_string(&crate::read::projections::read(
+                workspace,
+                &crate::read::projections::Request::new(
+                    crate::read::projections::View::Status,
+                    Some(run)
+                )
+            )?)?
+        );
+    }
     if !snapshot.complete && !stopped {
         // Say why nothing more can start without an operator, and what to run.
         eprintln!("jtasks run: run {run} is incomplete and nothing more can start by itself.");
@@ -660,6 +665,28 @@ pub fn run_with_panel(
         }
     }
     Ok(if snapshot.complete && !stopped { 0 } else { 3 })
+}
+
+/// The line `jtasks run` ends with in a terminal: the run's final state and its task counts.
+pub fn finish_summary(conn: &rusqlite::Connection, run: &str, state: &str) -> Result<String> {
+    let mut statement = conn.prepare(
+        "SELECT state,COUNT(*) FROM tasks WHERE run_id=?1 GROUP BY state ORDER BY COUNT(*) DESC,state",
+    )?;
+    let counts = statement
+        .query_map([run], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let tasks = if counts.is_empty() {
+        "no tasks".to_string()
+    } else {
+        counts
+            .iter()
+            .map(|(state, n)| format!("{n} {state}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Ok(format!(
+        "jtasks run: run {run} {state} (tasks: {tasks}). Full status: jtasks status --run {run}"
+    ))
 }
 
 fn accept(listener: &TcpListener) -> Result<Option<TcpStream>> {

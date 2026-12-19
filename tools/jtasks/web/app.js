@@ -296,6 +296,8 @@ function controlIcons(tasks, control) {
   if (actions.stop && control.controller === 'live') box.append(iconButton('stop', '■', 'Stop run', e => stopDialog(tasks, control, e.currentTarget)));
   if (actions.continue && control.controller === 'stopped' && remaining(control.counts)) box.append(iconButton('play', '▶', 'Continue run', async e => {
     const b = e.currentTarget; b.disabled = true;
+    // Checking the run and opening the terminal take seconds; say so at once.
+    toast('Opening the terminal that continues this run…');
     try { const r = await actions.continue(); toast(r?.message || 'Opened the terminal that continues this run.'); setTimeout(() => load(false), 1500); }
     catch (err) { toast(`Cannot continue: ${err.message}`, true); } finally { b.disabled = false; }
   }));

@@ -118,7 +118,8 @@ let renderer;window.jtasksTransport={ready:true,
  attach(x){renderer=x;x.refresh();},
  actions:{CONTINUE_PLACEHOLDER
   stop:()=>call('/api/stop',{}),agentsList:()=>call('/api/agents'),agentsChoices:(e,r)=>r?call('/api/agents/choices',{executor:e}):call('/api/agents/choices?executor='+e),agentsSet:c=>call('/api/agents',c)}};})();"""
-CONTINUE = "continue:async()=>({message:'Opened Orca terminal jtasks · megalinter-parity running jtasks run.'}),"
+# Opening the run terminal takes seconds in Orca; the mock waits so the immediate notice can be seen.
+CONTINUE = "continue:async()=>{await new Promise(r=>setTimeout(r,1500));return {message:'Opened Orca terminal jtasks · megalinter-parity running jtasks run.'};},"
 
 LIGHT = "document.documentElement.style.cssText='--orca-background:#ffffff;--orca-foreground:#171717;--orca-card:#f7f7f7;--orca-secondary:#efefef;--orca-muted:#efefef;--orca-muted-foreground:#666;--orca-primary:#171717;--orca-primary-foreground:#fff;--orca-accent:#efefef;--orca-destructive:#dc2626;--orca-border:#e2e2e2;--orca-input:#fff;color-scheme:light';document.documentElement.dataset.tone='light'"
 DARK = "document.documentElement.style.cssText='--orca-background:#141414;--orca-foreground:#ededed;--orca-card:#1b1b1b;--orca-secondary:#262626;--orca-muted:#262626;--orca-muted-foreground:#a1a1a1;--orca-primary:#ededed;--orca-primary-foreground:#141414;--orca-accent:#262626;--orca-destructive:#f87171;--orca-border:#2e2e2e;--orca-input:#1f1f1f;color-scheme:dark';document.documentElement.dataset.tone='dark'"
@@ -282,6 +283,7 @@ try:
             expect(page.get_by_role('dialog')).to_have_count(0)
             assert page.get_by_role('button', name='Agents').evaluate('n=>n===document.activeElement')
         play.click()
+        expect(page.locator('.toast')).to_contain_text('Opening the terminal that continues this run', timeout=1000)
         expect(page.locator('.toast')).to_contain_text('Opened Orca terminal')
         page.context.close()
 
